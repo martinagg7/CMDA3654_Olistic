@@ -22,7 +22,7 @@ analysis runs on one of those two.
 |---|---|---|---|
 | 1 | Data cleaning | `01` | joins, nulls, duplicates, impossible values |
 | 2 | Bias and randomization | `02`, `08` | who is over-represented, and the train/test split |
-| 3 | Statistics and similarity | `02` | covariance, correlation, distance between states |
+| 3 | Statistics and similarity | `02` | covariance and correlation of the numeric variables |
 | 4 | Time series and ACF | `04` | how orders grow, the weekly cycle, autocorrelation |
 | 5 | Hypothesis testing | `05`, `10` | two t-tests, and the regression's overall F-test |
 | 6 | Regression and regularization | `10` | OLS, Ridge, Lasso, Elastic Net, VIF |
@@ -48,7 +48,7 @@ CMDA3654_Olistic/
 │   │   └── …                 for the written report, not for the dashboard
 │   └── figures/              every figure, one folder per notebook
 │       ├── 02_eda/
-│       └── …                 35 PNGs, reference for what each chart shows
+│       └── …                 34 PNGs, reference for what each chart shows
 │
 ├── data/
 │   ├── raw/                  the five CSVs from Kaggle, never modified
@@ -56,10 +56,12 @@ CMDA3654_Olistic/
 │   └── final/                ← what the dashboard reads
 │       ├── orders.csv        the order view, raw
 │       ├── customers.csv     the customer view, raw
-│       └── tables/           31 result tables, see below
+│       └── tables/           32 result tables, see below
 │
-├── docs/
-│   └── findings.md           running record of every result
+├── docs/                     the written report, in both languages
+│   ├── Olist_informe_ES.pdf
+│   ├── Olist_report_EN.pdf
+│   └── Olist_tables_for_Kate_EN.pdf
 │
 ├── frontend/                 the Dash app
 └── README.md
@@ -71,7 +73,7 @@ CMDA3654_Olistic/
 | File | What it does |
 |---|---|
 | `01_prepare_innertable.py` | joins the five raw tables, drops nulls, duplicates and impossible values |
-| `02_eda.py` | describes every variable, the correlation matrix, and the distance between states |
+| `02_eda.py` | describes every variable and the covariance and correlation between them |
 | `03_feature_engineering.py` | builds `high_value` and the customer view |
 | `04_timeseries_acf.py` | the daily series, the weekly cycle, the ACF and PACF |
 | `05_hypothesis_tests.py` | the two t-tests and the normality tests |
@@ -116,9 +118,6 @@ them for the charts that simply draw it: histograms, box plots, scatter.
 | `numeric_summary.csv` | `02` | 9 rows: per numeric variable, the full `describe` plus skew, the IQR bounds and the outlier count. Everything the box plots and the summary table need | 2.2, box and violin plots |
 | `categorical_levels.csv` | `02` | 104 rows, long: every level of the three categorical variables with its count, share and rank. Filter on `variable` | 2.1, bar chart and pie chart |
 | `similarity.csv` | `02` | 81 rows, long: Pearson correlation and covariance for every pair of numeric variables. Pivot it to get the matrix for the heatmap | 2.4, correlation heatmap |
-| `state_profiles.csv` | `02` | 27 rows: the average order of each Brazilian state — payment, price, freight, weight, instalments, delivery days | 2.6, the state profile table |
-| `state_distances.csv` | `02` | 1,053 rows, long: the distance between every pair of states under three metrics. Filter on `metric` | 2.6, the distance heatmap |
-| `state_distance_to_sp.csv` | `02` | 27 rows: how far each state is from São Paulo under each metric, plus its order count | 2.6, the ranking bar chart |
 
 ## Tab 3, Over time
 
@@ -143,6 +142,10 @@ them for the charts that simply draw it: histograms, box plots, scatter.
 | `models.csv` | `08`, `09` | 2 rows, one per model: accuracy, AUC, base rate, lift, precision, recall, F1 and cross-validation | 5.6, the comparison table and the KPI tiles |
 | `roc.csv` | `08`, `09` | 5,389 rows, long: the ROC points of both models. Filter on `model` to draw both curves on one axis | 5.5, the ROC curves |
 | `confusion.csv` | `08`, `09` | 8 rows, long: the confusion matrix of both models, with the share of each real class | 5.3 and 5.4, the confusion matrices |
+| `lda_axis.csv` | `08` | 23,779 rows: every test order on the discriminant axis, with its real and predicted class. Group on `real` for the separation histogram | 5.1, the separation chart |
+| `lda_cuts.csv` | `08` | 3 rows: the two class centres and the threshold, the vertical lines of that histogram | 5.1, the threshold markers |
+| `lda_weights.csv` | `08` | 14 rows: the weight of each variable on the axis, sorted, with the direction it pushes | 5.1, the weight bars |
+| `class_balance.csv` | `08` | 2 rows: the class split at order level, 54.15 / 45.85 | 5.1 and the base-rate badge |
 | `knn_k_search.csv` | `09` | 30 rows: cross-validated accuracy and error rate for k from 1 to 30 | 5.2, the two k-selection charts |
 | `regression.csv` | `10` | 11 rows: R², adjusted R², RSE, AIC, BIC, the **overall F statistic and its p-value**, and the condition number | 5.7, the regression summary |
 | `regression_coefficients.csv` | `10` | 6 rows: per predictor, the OLS coefficient with its standard error, t, p-value and confidence interval, its VIF, and its coefficient under Ridge, Lasso and Elastic Net | 5.7 and 5.8, the coefficient table and the VIF chart |
@@ -166,7 +169,7 @@ them for the charts that simply draw it: histograms, box plots, scatter.
 
 ## Figures
 
-`backend/figures/` holds 35 PNGs, one folder per notebook. They are the
+`backend/figures/` holds 34 PNGs, one folder per notebook. They are the
 reference for what each chart should show, and they are what the written report
 uses. The front end rebuilds them in Plotly from the tables above.
 
