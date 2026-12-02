@@ -1,9 +1,0 @@
-measure,value
-customers,92069.0
-k chosen,4.0
-highest silhouette at k,2.0
-silhouette at k chosen,0.3537
-WSS at k chosen,134031.42
-WSS drop at k chosen (%),25.08
-iterations to converge,16.0
-silhouette sample size,10000.0
