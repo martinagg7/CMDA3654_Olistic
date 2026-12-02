@@ -65,19 +65,6 @@ CMDA3654_Olistic/
 └── README.md
 ```
 
-### How to run it
-
-The notebooks run in order and each reads what the previous ones wrote.
-
-```bash
-./.venv/bin/python backend/01_prepare_innertable.py
-./.venv/bin/python backend/02_eda.py
-…
-./.venv/bin/python backend/10_regression.py
-```
-
-Each one ends with a cell called `# %% tables for the dashboard` that writes its
-own result tables into `data/final/tables/`. There is no separate export step.
 
 ### What each notebook does
 
