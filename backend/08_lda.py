@@ -410,3 +410,34 @@ cm_long = confusion.stack().rename("n").rename_axis(["real", "predicted"]).reset
 cm_long.insert(0, "model", "LDA")
 cm_long["pct_of_real"] = cm_long.n / cm_long.groupby("real").n.transform("sum") * 100
 cm_long.to_csv(TABLES / "confusion.csv", index=False, float_format="%.4f")
+
+# the weight of every variable on the discriminant axis, sorted so the front end
+# draws the bars without sorting them again
+lda_weights = (direction.rename_axis("variable").rename("weight").reset_index()
+               .sort_values("weight", ascending=False))
+lda_weights["pushes_towards"] = np.where(lda_weights.weight > 0, "high value", "low value")
+lda_weights.to_csv(TABLES / "lda_weights.csv", index=False, float_format="%.4f")
+
+# every test order on the axis, with its real class, so the separation
+# histogram is a filter and a redraw rather than a recomputation
+lda_axis = pd.DataFrame({
+    "projection": proj_test,
+    "real": np.where(y_test == 1, "high value", "low value"),
+    "predicted": np.where(pred == 1, "high value", "low value"),
+})
+lda_axis.to_csv(TABLES / "lda_axis.csv", index=False, float_format="%.4f")
+
+# the three vertical lines that go on top of that histogram
+lda_cuts = pd.DataFrame([
+    {"line": "m0 - centre of low value", "value": m0},
+    {"line": "m1 - centre of high value", "value": m1},
+    {"line": "threshold - the midpoint", "value": threshold},
+])
+lda_cuts.to_csv(TABLES / "lda_cuts.csv", index=False, float_format="%.4f")
+
+# the class split, for the base-rate badge
+balance.rename_axis("class").reset_index().to_csv(
+    TABLES / "class_balance.csv", index=False, float_format="%.4f")
+
+print(lda_weights.head(3))
+print(lda_axis.shape, "projections |", lda_cuts.value.round(4).tolist())

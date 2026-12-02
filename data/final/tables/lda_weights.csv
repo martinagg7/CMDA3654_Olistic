@@ -1,0 +1,15 @@
+variable,weight,pushes_towards
+cat_watches_gifts,1.4579,high value
+product_weight_g,0.7982,high value
+cat_computers_accessories,0.6160,high value
+payment_installments,0.4777,high value
+product_description_lenght,0.2611,high value
+cat_health_beauty,0.1991,high value
+volume,0.1740,high value
+cat_sports_leisure,0.1244,high value
+cat_auto,0.0747,high value
+cat_telephony,-0.0733,low value
+cat_toys,-0.0900,low value
+cat_bed_bath_table,-0.3521,low value
+cat_furniture_decor,-0.3988,low value
+cat_housewares,-0.7436,low value
