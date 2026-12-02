@@ -5,7 +5,6 @@ What this notebook does:
   1. Describes the three categorical variables and their commonest levels.
   2. Describes the nine numeric ones: statistics, skew, ranges and outliers.
   3. Measures how the variables relate: covariance and correlation.
-  4. Measures how the 27 states relate, with three distance metrics.
 
 The decisions taken here feed the feature engineering in 03.
 
@@ -274,103 +273,6 @@ outliers.to_csv(RESULTS / "numeric_outliers.csv")
 cov.to_csv(RESULTS / "covariance_matrix.csv")
 corr.to_csv(RESULTS / "correlation_matrix.csv")
 
-# %% 3.1 distance metrics: a profile for each state
-# covariance and correlation measure similarity between VARIABLES, down the
-# columns. distance measures it between ENTITIES, across the rows, which is the
-# question those two cannot answer: which states buy alike.
-# on standardised data the Euclidean distance between two variables is just
-# sqrt(2n(1-r)), so a distance matrix over the columns would be the correlation
-# matrix in disguise. Over the rows it is new information
-by_order = df.groupby("order_id").first()
-by_order["delivery_days"] = (
-    by_order.order_delivered_customer_date
-    - by_order.order_purchase_timestamp).dt.total_seconds() / 86400
-
-PROFILE = ["payment_value", "price", "freight_value", "product_weight_g",
-           "payment_installments", "delivery_days"]
-
-states = by_order.groupby("customer_state").agg(
-    n_orders=("payment_value", "size"),
-    **{v: (v, "mean") for v in PROFILE})
-states = states.sort_values("n_orders", ascending=False)
-print(states.round(2))
-
-# standardised so a variable in grams does not swamp one counted in units
-P = (states[PROFILE] - states[PROFILE].mean()) / states[PROFILE].std()
-
-# %% 3.2 three metrics
-# Euclidean is the straight line, Manhattan adds the differences up one
-# variable at a time, and cosine ignores magnitude and compares only the shape
-# of the profile
-from sklearn.metrics import pairwise_distances  # noqa: E402
-
-METRICS = ["euclidean", "manhattan", "cosine"]
-distances = {m: pd.DataFrame(pairwise_distances(P, metric=m),
-                             index=states.index, columns=states.index)
-             for m in METRICS}
-
-long = []
-for m, D in distances.items():
-    block = D.stack().rename("distance").rename_axis(["state_a", "state_b"]).reset_index()
-    block.insert(0, "metric", m)
-    long.append(block[block.state_a < block.state_b])
-state_distances = pd.concat(long, ignore_index=True)
-
-for m in METRICS:
-    block = state_distances[state_distances.metric == m]
-    closest = block.nsmallest(3, "distance")
-    farthest = block.nlargest(3, "distance")
-    print(f"\n{m}:")
-    print("  most alike: " + ", ".join(
-        f"{r.state_a}-{r.state_b} ({r.distance:.2f})" for r in closest.itertuples()))
-    print("  most apart: " + ", ".join(
-        f"{r.state_a}-{r.state_b} ({r.distance:.2f})" for r in farthest.itertuples()))
-
-# do the three metrics agree on the ordering of the pairs?
-wide = state_distances.pivot_table(index=["state_a", "state_b"],
-                                   columns="metric", values="distance")
-print("\nrank correlation between the metrics:")
-print(wide.corr(method="spearman").round(3))
-
-# conclusion: Brazil splits in two. The closest states to Sao Paulo are PR at
-# 1.30 and MG at 1.64; the furthest are PB at 7.42 and AL at 6.74. Euclidean
-# and Manhattan rank them almost identically (Spearman 0.98) but cosine does
-# not (0.82), because it ignores magnitude and compares only the shape of the
-# profile. Which metric is used has to be stated.
-
-# %% 3.3 how far is each state from Sao Paulo
-# SP is 42% of the orders, so everything else is read against it
-vs_sp = pd.DataFrame({m: distances[m]["SP"] for m in METRICS})
-vs_sp.insert(0, "n_orders", states.n_orders)
-vs_sp = vs_sp.sort_values("euclidean")
-print(vs_sp.round(2))
-
-# %% 3.4 the distance matrix as a heatmap
-# the states keep the order of the table, commonest first
-D = distances["euclidean"]
-
-fig, ax = plt.subplots(figsize=(9.5, 8.5))
-im = ax.imshow(D, cmap="YlGnBu", vmin=0)
-ax.set_xticks(range(len(D)), D.columns, rotation=90, fontsize=8)
-ax.set_yticks(range(len(D)), D.index, fontsize=8)
-ax.grid(visible=False)
-
-cbar = fig.colorbar(im, ax=ax, shrink=0.8)
-cbar.set_label("Euclidean distance between state profiles")
-ax.set_title("How differently each state buys")
-ax.set_xlabel("State")
-ax.set_ylabel("State")
-
-fig.tight_layout()
-fig.savefig(FIGURES / "state_distances.png", dpi=150, bbox_inches="tight")
-plt.close(fig)
-
-# %% 3.6 save
-states.to_csv(RESULTS / "state_profiles.csv")
-state_distances.to_csv(RESULTS / "state_distances.csv", index=False,
-                       float_format="%.4f")
-vs_sp.to_csv(RESULTS / "state_distance_to_sp.csv")
-
 # %% tables for the dashboard
 # describe and the IQR bounds share an index, so they go out as one table
 numeric_summary = stats.join(outliers).rename_axis("variable").reset_index()
@@ -398,10 +300,3 @@ similarity = (corr.stack().rename("pearson")
                      .rename_axis(["var_a", "var_b"]).reset_index(),
                      on=["var_a", "var_b"]))
 similarity.to_csv(TABLES / "similarity.csv", index=False, float_format="%.4f")
-
-states.rename_axis("state").reset_index().to_csv(
-    TABLES / "state_profiles.csv", index=False, float_format="%.4f")
-state_distances.to_csv(TABLES / "state_distances.csv", index=False,
-                       float_format="%.4f")
-vs_sp.rename_axis("state").reset_index().to_csv(
-    TABLES / "state_distance_to_sp.csv", index=False, float_format="%.4f")
