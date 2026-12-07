@@ -1,5 +1,5 @@
 01_data_cleaning
-Observation: Most observations were retained during data cleaning. Missing values accounted for most removed rows, while only eight rows contained impossible values.
+Observation: Most rows were kept after cleaning. Missing values were the main reason for removing rows, and only eight rows had impossible values.
 
 02_missing_values
 Observation: All features have missing-value percentages below the 5% reference threshold. Product category and description length have the highest percentages of missing values.
@@ -11,10 +11,10 @@ Observation: Sao Paulo represents approximately 42.17% of order lines. This geog
 Observation: The most common product category is bed_bath_table, containing 10,944 order lines. Product categories are not equally represented.
 
 05_grouped_bar
-Observation: Credit card payments dominate across the leading customer states. Sao Paulo has the largest number of order lines among the displayed states.
+Observation: Credit cards are the most common payment method in the top states. Sao Paulo has the most order lines of these states.
 
 06_stacked_bar
-Observation: The payment-method composition is dominated by credit cards across the leading states. Comparing percentages reduces the effect of different state sample sizes.
+Observation: Credit cards are the most common payment method in the top five states. Percentages make it easier to compare states with different numbers of order lines.
 
 07_payment_pie
 Observation: Credit cards account for approximately 76.37% of order lines, making them the dominant payment method in the dataset.
@@ -29,7 +29,7 @@ Observation: Freight values are concentrated toward lower costs, with a right ta
 Observation: The freight distribution contains observations above the upper whisker. These observations are potential outliers under the IQR rule.
 
 11_violin_plot
-Observation: Freight distributions differ across customer states. The violin shapes reveal distributional differences that are not visible from averages alone.
+Observation: Freight costs vary by state. The violin plots show differences that averages alone do not show.
 
 12_four_panel_eda
 Observation: The four panels summarize price and freight distributions and purchasing behavior. Both monetary distributions are right-skewed, and payment groups show differences in product prices. The highest 2% of product prices are excluded from this figure for readability only.
@@ -83,7 +83,7 @@ Observation: All four tested order-level features improve according to the Shapi
 Observation: Low-value orders represent approximately 54.15% of observations. This provides a majority-class baseline for evaluating classification models.
 
 29_lda_separation
-Observation: The LDA projection separates low-value and high-value orders to some extent. Overlapping distributions prevent perfect classification.
+Observation: LDA separates low-value and high-value orders, but the distributions still overlap.
 
 30_knn_search
 Observation: The highest reported k-search accuracy occurs at k = 7. The search accuracy and final distance-weighted model test accuracy are different evaluation results.
@@ -92,7 +92,7 @@ Observation: The highest reported k-search accuracy occurs at k = 7. The search 
 Observation: KNN makes fewer classification errors than LDA for both low-value and high-value orders. The diagonal cells represent correct predictions.
 
 32_roc_curves
-Observation: KNN has a higher reported AUC than LDA, indicating better discrimination between low-value and high-value orders.
+Observation: KNN has a higher AUC than LDA, meaning it does a better job of distinguishing between low-value and high-value orders.
 
 33_classification_comparison
 Observation: KNN achieves higher test accuracy, AUC and mean cross-validation accuracy than LDA. AUC is expressed as a percentage in this figure.
@@ -134,4 +134,4 @@ Observation: Cluster 0 has the highest average customer spending, while Cluster 
 Observation: Approximately 1% of customers were flagged as potential anomalies based on centroid distance. Flagged customers are unusual observations and are not necessarily incorrect data.
 
 46_outlier_spending
-Observation: Flagged customers spend substantially more than other customers on average. Some unusual customers may therefore represent especially valuable customers rather than errors.
+Observation: Flagged customers spend much more on average than other customers. They may be valuable customers rather than errors in the data.

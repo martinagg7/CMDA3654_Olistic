@@ -10,7 +10,7 @@ Table 1: Data Cleaning
 +----------------------------+----------+-------------+---------------+
 | impossible values removed  |   108625 |           8 |          0.01 |
 +----------------------------+----------+-------------+---------------+
-Observation: Most observations were retained, with missing values accounting for most removed rows.
+Observation: Most rows were kept, and missing values were the main reason for removing rows.
 
 Table 2: Numerical Summary Statistics
 +----------------------------+-----------+---------+---------+-------+--------+----------+---------+----------+--------+----------+---------------+---------------+-----------+-----------+--------------+----------------+
@@ -34,7 +34,7 @@ Table 2: Numerical Summary Statistics
 +----------------------------+-----------+---------+---------+-------+--------+----------+---------+----------+--------+----------+---------------+---------------+-----------+-----------+--------------+----------------+
 | product_description_lenght | 108625.00 |  787.34 |  651.39 |  4.00 | 348.00 |   603.00 |  987.00 |  3992.00 |   2.00 |  3988.00 |       -610.50 |       1945.50 |         0 |      6842 |         6842 |           6.30 |
 +----------------------------+-----------+---------+---------+-------+--------+----------+---------+----------+--------+----------+---------------+---------------+-----------+-----------+--------------+----------------+
-Observation: Numerical features differ in scale, center and variability. Mean-median differences indicate asymmetric distributions.
+Observation: Numerical features have different scales, averages and spreads. Differences between the mean and median suggest skewness.
 
 Table 3: Hypothesis Test Results
 +--------------------------------+----------------+----------------+-------+-----------+-----------+-------------+
@@ -44,7 +44,7 @@ Table 3: Hypothesis Test Results
 +--------------------------------+----------------+----------------+-------+-----------+-----------+-------------+
 | order value weekend vs weekday |         158.57 |         160.50 | -1.15 | 0.25      |     -0.01 | False       |
 +--------------------------------+----------------+----------------+-------+-----------+-----------+-------------+
-Observation: The freight comparison provides evidence of different group means. The weekend-weekday comparison does not.
+Observation: The freight test gives evidence of different means, but the weekend and weekday test does not.
 
 Table 4: Normality Statistics
 +----------+------------------+-------------+-----------------+--------+------------+------------+----------------+------------------------+
@@ -74,7 +74,7 @@ Table 4: Normality Statistics
 +----------+------------------+-------------+-----------------+--------+------------+------------+----------------+------------------------+
 | customer | AvgDelayDays     |        0.89 |          nan    |   0.09 |     nan    |       2.09 |         nan    | cannot log (negatives) |
 +----------+------------------+-------------+-----------------+--------+------------+------------+----------------+------------------------+
-Observation: Log transformation improves several measures of agreement with normality.
+Observation: Several features are closer to normal after the log transformation.
 
 Table 5: Classification Model Results
 +---------------------+------------+-------+-------------+--------+-----------+----------+-----------+---------+-----------------+--------------+----------+------------------+---------------+-----------+
@@ -178,7 +178,7 @@ Table 10: Customer Cluster Profiles
 +-----------+----------+-------+-------+-------+------------+------------+--------------+-------------+-------------------+-------------------+----------------+-----------+-------------+-------------------+----------------+
 |      3.00 | 13860.00 | 15.05 |  0.16 |  1.84 |     121.01 |      88.98 |        20.58 |     1566.33 |              2.40 |             26.51 |           1.34 |    238.19 |        1.02 |              0.24 |          10.77 |
 +-----------+----------+-------+-------+-------+------------+------------+--------------+-------------+-------------------+-------------------+----------------+-----------+-------------+-------------------+----------------+
-Observation: The four clusters differ in purchasing and delivery behavior.
+Observation: The four clusters have different spending and delivery patterns.
 
 Table 11: Outlier Profile Comparison
 +-----------------+------------+-----------------+---------+
@@ -202,4 +202,4 @@ Table 11: Outlier Profile Comparison
 +-----------------+------------+-----------------+---------+
 | Frequency       |       1.01 |            1.03 |    0.98 |
 +-----------------+------------+-----------------+---------+
-Observation: Flagged customers have substantially higher average spending than other customers.
+Observation: Flagged customers spend much more on average than other customers.
