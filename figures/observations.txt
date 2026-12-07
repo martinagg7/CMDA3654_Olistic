@@ -59,7 +59,7 @@ Observation: The Pearson correlation is 0.41, and the fitted slope is 0.04. The 
 Observation: The largest daily order count occurred on November 24, 2017, with 1,140 orders. Order activity generally increased during the observed period.
 
 21_revenue_area_plot
-Observation: Monthly revenue generally increased as the business expanded. Comparisons involving partial months should be interpreted carefully.
+Observation: Monthly revenue generally increased during the observed period, alongside an increase in order activity. Comparisons involving partial months should be interpreted carefully.
 
 22_weekday_seasonality
 Observation: Average order activity is highest on Monday and lowest on Saturday, indicating differences between weekday and weekend purchasing behavior.
@@ -68,7 +68,7 @@ Observation: Average order activity is highest on Monday and lowest on Saturday,
 Observation: Positive autocorrelation indicates that daily order counts are related to previous observations. The underlying upward trend may contribute to the observed autocorrelation.
 
 24_order_growth
-Observation: Average daily orders increased from approximately 89.72 in January-August 2017 to 216.57 during the same period in 2018, showing substantial business growth.
+Observation: Average daily orders increased from approximately 89.72 in January-August 2017 to 216.57 during the comparable period in 2018, representing a 141.38% increase in average daily order activity.
 
 25_hypothesis_tests
 Observation: Freight outside Sao Paulo is significantly more expensive than freight within Sao Paulo. The weekend and weekday order-value test does not provide sufficient evidence of different group means.

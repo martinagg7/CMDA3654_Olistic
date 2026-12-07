@@ -95,15 +95,56 @@ def label_bars(ax, number_format="%.2f"):
     ax.margins(y=0.18)
 
 
+# Format statistical p-values
+# Very small exported p-values may be rounded to zero.
+def format_pvalue(value):
+
+    if pd.isna(value):
+        return "N/A"
+    elif value < 0.0001:
+        return "< 0.0001"
+    elif value < 0.01:
+        return f"{value:.2e}"
+    else:
+        return f"{value:.2f}"
+
+
 # Save a formatted summary table
 def save_table(title, data, observation):
 
+    table_data = data.copy()
+    text_columns = []
+
+    # Preserve small p-values in hypothesis and coefficient tables
+    if "p_value" in table_data.columns:
+        table_data["p_value"] = table_data["p_value"].apply(
+            format_pvalue
+        )
+        text_columns.append(table_data.columns.get_loc("p_value"))
+
+    # Format the overall regression p-value separately
+    if "measure" in table_data.columns and "value" in table_data.columns:
+
+        table_data["value"] = table_data["value"].astype(object)
+
+        for index, row in table_data.iterrows():
+
+            if row["measure"] == "p value":
+                value = format_pvalue(row["value"])
+            else:
+                value = f"{row['value']:.2f}"
+
+            table_data.at[index, "value"] = value
+
+        text_columns.append(table_data.columns.get_loc("value"))
+
     table_text = tabulate(
-        data,
+        table_data,
         headers="keys",
         tablefmt="grid",
         showindex=False,
-        floatfmt=".2f"
+        floatfmt=".2f",
+        disable_numparse=text_columns
     )
 
     tables.append(
@@ -1029,9 +1070,10 @@ plt.gcf().autofmt_xdate()
 
 save_figure(
     "21_revenue_area_plot",
-    "Monthly revenue generally increased as the "
-    "business expanded. Comparisons involving partial "
-    "months should be interpreted carefully."
+    "Monthly revenue generally increased during the "
+    "observed period, alongside an increase in order "
+    "activity. Comparisons involving partial months "
+    "should be interpreted carefully."
 )
 
 
@@ -1153,8 +1195,8 @@ save_figure(
     "24_order_growth",
     "Average daily orders increased from approximately "
     "89.72 in January-August 2017 to 216.57 during "
-    "the same period in 2018, showing substantial "
-    "business growth."
+    "the comparable period in 2018, representing "
+    "a 141.38% increase in average daily order activity."
 )
 
 

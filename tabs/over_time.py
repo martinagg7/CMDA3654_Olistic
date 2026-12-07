@@ -88,8 +88,11 @@ time_layout = html.Div([
     html.P("Explore changes in order activity, revenue, seasonal "
            "patterns, autocorrelation, and business growth."),
 
-    html.P("The backend time series covers the period from "
-           "January 2017 through August 2018."),
+    html.P( "The time-series analysis covers January 5, 2017 "
+        "through August 29, 2018, containing 94,852 distinct "
+        "orders. Earlier observations were excluded because "
+        "order activity in 2016 was sparse and could distort "
+        "the analysis of temporal patterns."),
 
     # 3.1 Order and Revenue Trends
     dbc.Card([
