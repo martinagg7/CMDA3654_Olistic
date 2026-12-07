@@ -72,7 +72,7 @@ DEPLOYMENT
 
 The dashboard will be deployed to Google Cloud Platform using Docker.
 
-Public Dashboard URL: To be added after deployment.
+Public Dashboard URL: https://test-service-331708402518.us-central1.run.app
 
 GITHUB REPOSITORY
 
