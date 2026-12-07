@@ -1,7 +1,7 @@
 table,column,dtype,role,description
 orders,order_id,object,identifier,identifier of the order
 orders,order_purchase_timestamp,datetime64[ns],date,when the customer placed the order
-orders,order_approved_at,datetime64[ns],numeric,when the payment was approved
+orders,order_approved_at,datetime64[ns],date,when the payment was approved
 orders,order_delivered_carrier_date,datetime64[ns],date,when the seller handed it to the carrier
 orders,order_delivered_customer_date,datetime64[ns],date,when the customer received it
 orders,order_estimated_delivery_date,datetime64[ns],date,the delivery date Olist promised

@@ -1,0 +1,12 @@
+.venv/
+.idea/
+.git/
+__pycache__/
+**/__pycache__/
+*.pyc
+figures/
+data/raw/
+frontend_backup.py
+frontend_stat3654.py
+.env
+.env.*

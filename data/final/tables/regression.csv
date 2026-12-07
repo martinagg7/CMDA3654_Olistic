@@ -1,0 +1,12 @@
+measure,value
+observations,81468.000000
+R squared,0.360449
+adjusted R squared,0.360402
+residual standard error,0.422814
+AIC,90944.229413
+BIC,91009.385172
+F statistic,7651.855567
+p value,0.000000
+df model,6.000000
+df residuals,81461.000000
+condition number,75.137477

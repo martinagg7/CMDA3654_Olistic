@@ -1,0 +1,10 @@
+variable,outliers,everyone else,times
+Monetary,830.4276,158.6334,5.2349
+AvgPrice,732.0467,119.7635,6.1124
+AvgFreight,66.9020,19.7484,3.3877
+AvgWeight,10217.7490,2025.9412,5.0435
+AvgInstallments,5.4957,2.8941,1.8989
+AvgDeliveryDays,45.9434,12.2253,3.7580
+AvgDelayDays,15.8613,-11.4298,-1.3877
+Recency,248.8838,236.0810,1.0542
+Frequency,1.0109,1.0333,0.9783
