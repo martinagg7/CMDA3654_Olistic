@@ -1,0 +1,10 @@
+column,n_missing,pct_missing
+product_category_name,1537,1.3948
+product_description_lenght,1537,1.3948
+product_weight_g,18,0.0163
+product_length_cm,18,0.0163
+product_height_cm,18,0.0163
+product_width_cm,18,0.0163
+order_approved_at,15,0.0136
+order_delivered_customer_date,8,0.0073
+order_delivered_carrier_date,2,0.0018

@@ -1,0 +1,13 @@
+view,variable,shapiro_W,shapiro_W_log,ks_D,ks_D_log,skewness,skewness_log,transform
+order,price,0.5015,0.9946,0.2503,0.0359,7.9925,0.2952,log1p
+order,freight_value,0.5330,0.9145,0.2408,0.1253,5.6577,-0.0253,log1p
+order,payment_value,0.5082,0.9816,0.2505,0.0308,9.3757,0.5440,log1p
+order,product_weight_g,0.5349,0.9760,0.2941,0.0619,3.5908,0.4588,log1p
+customer,Recency,0.9583,0.9018,0.0643,0.1092,0.4507,-1.2815,leave
+customer,Monetary,0.4694,0.9854,0.2563,0.0296,9.2262,0.5312,log1p
+customer,AvgPrice,0.4130,0.9918,0.2781,0.0333,7.7926,0.3258,log1p
+customer,AvgFreight,0.6158,0.9007,0.2267,0.1192,5.6552,0.2659,log1p
+customer,AvgWeight,0.5496,0.9744,0.2894,0.0675,3.5965,0.4446,log1p
+customer,AvgInstallments,0.7451,0.8108,0.2479,0.2808,1.6057,0.8039,log1p
+customer,AvgDeliveryDays,0.7753,0.9981,0.1246,0.0218,3.8826,0.0374,log1p
+customer,AvgDelayDays,0.8859,,0.0902,,2.0924,,cannot log (negatives)

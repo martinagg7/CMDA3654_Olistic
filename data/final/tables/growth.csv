@@ -1,0 +1,16 @@
+block,item,measure,value
+trend,n_orders,slope_per_day,0.3280
+trend,revenue,slope_per_day,53.0276
+trend,n_orders,intercept,59.0081
+trend,revenue,intercept,9276.9201
+trend,n_orders,corr_with_time,0.6490
+trend,revenue,corr_with_time,0.6513
+year_comparison,2017 Jan-Aug,orders_per_day,89.7215
+year_comparison,2018 Jan-Aug,orders_per_day,216.5685
+year_comparison,ratio,orders_per_day,2.4138
+year_comparison,2017 Jan-Aug,revenue_per_day,14171.7870
+year_comparison,2018 Jan-Aug,revenue_per_day,34733.6389
+year_comparison,ratio,revenue_per_day,2.4509
+year_comparison,2017 Jan-Aug,ticket,157.9530
+year_comparison,2018 Jan-Aug,ticket,160.3818
+year_comparison,ratio,ticket,1.0154

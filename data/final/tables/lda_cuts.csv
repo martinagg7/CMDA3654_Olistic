@@ -1,0 +1,4 @@
+line,value
+m0 - centre of low value,-0.5628
+m1 - centre of high value,0.7633
+threshold - the midpoint,0.1003

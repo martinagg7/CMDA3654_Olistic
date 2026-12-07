@@ -1,0 +1,137 @@
+01_data_cleaning
+Observation: Most rows were kept after cleaning. Missing values were the main reason for removing rows, and only eight rows had impossible values.
+
+02_missing_values
+Observation: All features have missing-value percentages below the 5% reference threshold. Product category and description length have the highest percentages of missing values.
+
+03_customer_state_bias
+Observation: Sao Paulo represents approximately 42.17% of order lines. This geographic imbalance may influence the analytical results.
+
+04_product_category_count
+Observation: The most common product category is bed_bath_table, containing 10,944 order lines. Product categories are not equally represented.
+
+05_grouped_bar
+Observation: Credit cards are the most common payment method in the top states. Sao Paulo has the most order lines of these states.
+
+06_stacked_bar
+Observation: Credit cards are the most common payment method in the top five states. Percentages make it easier to compare states with different numbers of order lines.
+
+07_payment_pie
+Observation: Credit cards account for approximately 76.37% of order lines, making them the dominant payment method in the dataset.
+
+08_histogram_kde
+Observation: Product prices are right-skewed. The mean exceeds the median because a smaller number of expensive products influence the average.
+
+09_density_plot
+Observation: Freight values are concentrated toward lower costs, with a right tail representing less common expensive deliveries.
+
+10_boxplot
+Observation: The freight distribution contains observations above the upper whisker. These observations are potential outliers under the IQR rule.
+
+11_violin_plot
+Observation: Freight costs vary by state. The violin plots show differences that averages alone do not show.
+
+12_four_panel_eda
+Observation: The four panels summarize price and freight distributions and purchasing behavior. Both monetary distributions are right-skewed, and payment groups show differences in product prices. The highest 2% of product prices are excluded from this figure for readability only.
+
+13_pair_plot
+Observation: The pair plot compares product price, freight and product weight. The distributions are skewed, and the scatter panels reveal relationships between numerical features.
+
+14_correlation_heatmap
+Observation: The heatmap identifies positive and negative linear relationships among numerical features. Correlation describes association but does not establish causation.
+
+15_covariance_heatmap
+Observation: Covariance describes how numerical variables vary together. Unlike correlation, its magnitude depends on the original measurement units.
+
+16_state_distance_heatmap
+Observation: Smaller distances indicate more similar numerical state profiles. These distances describe customer and order characteristics rather than geography.
+
+17_joint_scatter
+Observation: The scatter plot shows the relationship between product price and freight cost. Marginal histograms describe each feature independently.
+
+18_joint_kde
+Observation: The highest-density regions identify common combinations of product price and freight cost. Lower-density regions represent less common combinations.
+
+19_simple_regression_fit
+Observation: The Pearson correlation is 0.41, and the fitted slope is 0.04. The fitted line summarizes the linear relationship between price and freight. This is an exploratory simple linear fit, not the backend multiple regression model.
+
+20_daily_order_trends
+Observation: The largest daily order count occurred on November 24, 2017, with 1,140 orders. Order activity generally increased during the observed period.
+
+21_revenue_area_plot
+Observation: Monthly revenue generally increased during the observed period, alongside an increase in order activity. Comparisons involving partial months should be interpreted carefully.
+
+22_weekday_seasonality
+Observation: Average order activity is highest on Monday and lowest on Saturday, indicating differences between weekday and weekend purchasing behavior.
+
+23_acf_correlogram
+Observation: Positive autocorrelation indicates that daily order counts are related to previous observations. The underlying upward trend may contribute to the observed autocorrelation.
+
+24_order_growth
+Observation: Average daily orders increased from approximately 89.72 in January-August 2017 to 216.57 during the comparable period in 2018, representing a 141.38% increase in average daily order activity.
+
+25_hypothesis_tests
+Observation: Freight outside Sao Paulo is significantly more expensive than freight within Sao Paulo. The weekend and weekday order-value test does not provide sufficient evidence of different group means.
+
+26_qq_plots
+Observation: Original product prices depart substantially from the normal reference line. Log transformation improves agreement with normality, although it does not prove that the data are normally distributed.
+
+27_normality_comparison
+Observation: All four tested order-level features improve according to the Shapiro-Wilk statistic after log transformation. The backend does not provide normality-test p-values.
+
+28_class_balance
+Observation: Low-value orders represent approximately 54.15% of observations. This provides a majority-class baseline for evaluating classification models.
+
+29_lda_separation
+Observation: LDA separates low-value and high-value orders, but the distributions still overlap.
+
+30_knn_search
+Observation: The highest reported k-search accuracy occurs at k = 7. The search accuracy and final distance-weighted model test accuracy are different evaluation results.
+
+31_confusion_matrices
+Observation: KNN makes fewer classification errors than LDA for both low-value and high-value orders. The diagonal cells represent correct predictions.
+
+32_roc_curves
+Observation: KNN has a higher AUC than LDA, meaning it does a better job of distinguishing between low-value and high-value orders.
+
+33_classification_comparison
+Observation: KNN achieves higher test accuracy, AUC and mean cross-validation accuracy than LDA. AUC is expressed as a percentage in this figure.
+
+34_regression_coefficients
+Observation: The coefficient estimates summarize fitted relationships with log-transformed freight cost. Individual coefficients must be interpreted carefully because of substantial multicollinearity.
+
+35_vif
+Observation: Four predictors have VIF values above 10, indicating substantial multicollinearity. Product volume is strongly related to the product dimensions used to calculate it.
+
+36_regression_model_comparison
+Observation: OLS, Ridge, Lasso and Elastic Net have similar reported predictive performance. Regularization may improve model stability or simplicity without substantially changing testing R squared.
+
+37_regularization_paths
+Observation: Increasing regularization strength shrinks coefficient magnitudes. Lasso can set coefficients exactly to zero, whereas Ridge generally shrinks coefficients without eliminating them.
+
+38_pca_scree
+Observation: The first two principal components retain approximately 62.89% of the original variance. This allows seven original PCA features to be represented in a two-dimensional visualization.
+
+39_pca_contributions
+Observation: PC1 primarily represents purchasing behavior, including spending, price and freight. PC2 primarily represents delivery and delay behavior.
+
+40_cluster_selection
+Observation: Within-cluster sum of squares decreases as k increases. Although k = 2 has the highest reported silhouette score, the backend selected four clusters for more detailed segmentation.
+
+41_cluster_scatter
+Observation: The four customer clusters occupy different regions of the first two principal components. The scatter plot displays a reproducible sample of 5,000 customers.
+
+42_3d_scatter
+Observation: Adding total customer spending as a third axis provides another view of the differences between customer segments. The third axis is an original feature rather than PC3.
+
+43_contour_plot
+Observation: The contour lines and color scale identify regions of PCA space containing larger numbers of customers. Most customers occupy a relatively concentrated region.
+
+44_cluster_spending
+Observation: Cluster 0 has the highest average customer spending, while Cluster 1 has the lowest. The segmentation therefore identifies customers with different purchasing behavior.
+
+45_anomaly_detection
+Observation: Approximately 1% of customers were flagged as potential anomalies based on centroid distance. Flagged customers are unusual observations and are not necessarily incorrect data.
+
+46_outlier_spending
+Observation: Flagged customers spend much more on average than other customers. They may be valuable customers rather than errors in the data.

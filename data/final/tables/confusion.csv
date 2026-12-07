@@ -1,0 +1,9 @@
+model,real,predicted,n,pct_of_real
+LDA,real low,pred low,9962,77.3687
+LDA,real low,pred high,2914,22.6313
+LDA,real high,pred low,3216,29.4965
+LDA,real high,pred high,7687,70.5035
+"KNN (k=7, distance)",real low,pred low,11233,87.2398
+"KNN (k=7, distance)",real low,pred high,1643,12.7602
+"KNN (k=7, distance)",real high,pred low,2138,19.6093
+"KNN (k=7, distance)",real high,pred high,8765,80.3907
