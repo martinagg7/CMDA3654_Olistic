@@ -1,17 +1,11 @@
 """
 03 - Feature engineering: the label and the two views.
 
-What this notebook does:
-  1. Builds high_value, the class the LDA and the KNN separate.
-  2. Writes the order view, one row per product inside a delivered order.
-  3. Aggregates it into the customer view, one row per unique customer.
-  4. Checks that the two views reconcile.
-  5. Writes the column dictionary of both.
-
-Input:   data/processed/orders_clean.csv
-Output:  data/final/orders.csv and data/final/customers.csv
-Tables:  backend/results/03_feature_engineering/ and data/final/tables/
-
+  1. Build the high_value label.
+  2. Save the order view (one row per product).
+  3. Build the customer view (one row per customer).
+  4. Check the two views match.
+  5. Write a column dictionary.
 """
 
 # %% setup
@@ -20,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-import style  # settings
+import style
 
 ROOT = Path(__file__).resolve().parents[1]
 PROCESSED = ROOT / "data" / "processed"
@@ -51,9 +45,7 @@ by_order_label = df.groupby("order_id").high_value.first()
 print("\nat order level:")
 print(by_order_label.value_counts(normalize=True).mul(100).round(2))
 
-# conclusion: the median is 114.26 and splits the product lines exactly 50/50.
-# At order level, which is the unit the label really describes, it is
-# 54.15 / 45.85. That second number is the base rate a classifier has to beat.
+# conclusion: the median is 114.26; at order level the split is 54.15 / 45.85.
 
 # %% 1.2 the order view
 orders = df.copy()
@@ -61,8 +53,7 @@ orders.to_csv(FINAL / "orders.csv", index=False, float_format="%.2f")
 print(orders.shape)
 print(orders.columns.tolist())
 
-# conclusion: 108,625 rows and 23 columns. One row is one product inside a
-# delivered order, so payment_value is the order total repeated on each line.
+# conclusion: 108,625 rows and 23 columns.
 
 # %% 2.1 the two delivery variables
 df["delivery_days"] = (df.order_delivered_customer_date
@@ -72,9 +63,8 @@ df["delay_days"] = (df.order_delivered_customer_date
 
 print(df[["delivery_days", "delay_days"]].describe().T)
 
-# %% 2.2 one row per order, for what the order has and the product does not
-# payment, instalments and the two delivery variables describe the whole order,
-# so they are taken once per order before being averaged per customer.
+# %% 2.2 one row per order, for the values that belong to the order, not the product
+# take order-level values once per order
 by_order = df.groupby("order_id").agg(
     customer_unique_id=("customer_unique_id", "first"),
     payment=("payment_value", "first"),
@@ -86,9 +76,8 @@ by_order = df.groupby("order_id").agg(
 print(by_order.shape)
 print(by_order[["delivery_days", "delay_days"]].describe().T)
 
-# conclusion: 95,116 delivered orders. Olist takes 12.09 days on average and
-# arrives 11.17 days before the date it promised, so delay_days is almost
-# always negative. The estimate is deliberately conservative.
+# conclusion: 95,116 orders, delivered in 12.09 days on average and
+# 11.17 days before the promised date.
 
 # %% 2.3 the customer view
 LAST_DAY = df.order_purchase_timestamp.max()
@@ -116,17 +105,13 @@ customers.to_csv(FINAL / "customers.csv", index=False, float_format="%.2f")
 print(customers.shape)
 print(customers.describe().T[["mean", "50%", "std", "min", "max"]])
 
-# conclusion: 92,069 unique customers. Recency is counted from the last day in
-# the data, 2018-08-29, and not from today: the data ends in 2018, so counting
-# from the current date would add the same offset to everyone.
+# conclusion: 92,069 unique customers; recency counted from 2018-08-29.
 
-# %% 2.4 the two views reconcile
+# %% 2.4 check that the two views match
 print("total by orders   :", round(by_order.payment.sum(), 2))
 print("total by customers:", round(customers.Monetary.sum(), 2))
 
-# conclusion: both give 15,223,941.89 reais, so the aggregation does not double
-# count. Summing payment_value over the order view instead would inflate it by
-# about 10%, the share of orders with more than one product.
+# conclusion: both give 15,223,941.89 reais, so nothing is counted twice.
 
 # %% 2.5 the variables that barely vary
 for col in ["Frequency", "AvgItems", "UniqueCategories"]:
@@ -136,10 +121,8 @@ for col in ["Frequency", "AvgItems", "UniqueCategories"]:
 print("\nRecency against the rest:")
 print(customers.corr(numeric_only=True).Recency.drop("Recency").round(2))
 
-# conclusion: 97.02% of customers bought once, 89.85% bought a single item and
-# 97.65% a single category, so those three carry almost no information. Recency
-# does vary but correlates at most 0.14 with anything, so it is independent of
-# the rest. Both groups stay out of the PCA, for different reasons.
+# conclusion: 97.02% bought once, so these three barely vary; recency correlates
+# at most 0.14 with the rest. All four stay out of the PCA.
 
 # %% 3.1 the column dictionary
 MEANING = {
@@ -204,8 +187,7 @@ for name, table in [("orders", orders), ("customers", customers)]:
 columns = pd.DataFrame(rows)
 print(columns.role.value_counts())
 
-# conclusion: 35 columns across the two views. The brief asks for this
-# dictionary rather than a five-row preview of the data.
+# conclusion: 35 columns across the two views.
 
 # %% tables for the dashboard
 columns.to_csv(TABLES / "columns.csv", index=False)

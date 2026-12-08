@@ -1,12 +1,11 @@
 """
-10 - Regression: what drives the cost of shipping.
+10 - Regression: what drives shipping cost.
 
-What this notebook does:
-  1. Takes freight_value as the response and says why it is not circular.
-  2. Fits ordinary least squares and reads the summary.
-  3. Checks multicollinearity with VIF and with the condition number.
-  4. Shows the two ways out of it: dropping a column, and shrinking.
-  5. Compares least squares, Ridge, Lasso and Elastic Net on the test half.
+  1. pick the response and predictors
+  2. fit least squares
+  3. check multicollinearity
+  4. fix it: drop columns or shrink
+  5. compare OLS, Ridge, Lasso and Elastic Net
 
 Input:   data/final/orders.csv
 Tables:  backend/results/10_regression/ and data/final/tables/
@@ -41,15 +40,14 @@ FIGURES.mkdir(parents=True, exist_ok=True)
 
 RANDOM_STATE = 42
 TEST_SIZE = 0.25
-CV_FOLDS = 10        # L11: "typically 10-fold CV"
+CV_FOLDS = 10        # 10-fold cv
 
 # %% load
 df = pd.read_csv(FINAL / "orders.csv")
 print(df.shape)
 
 # %% 1.1 the response and the predictors
-# freight_value is the response. payment_value and Monetary were ruled out
-# because price is part of both, so predicting them from price is circular
+# predict freight_value from parcel size, weight and location
 df["volume"] = df.product_length_cm * df.product_height_cm * df.product_width_cm
 df["is_sp"] = (df.customer_state == "SP").astype(int)
 
@@ -60,13 +58,10 @@ response = "freight_value"
 data = df[predictors + [response]].dropna()
 print(data.describe().T[["mean", "50%", "std", "min", "max"]])
 
-# conclusion: shipping cost is predicted from the physical properties of the
-# parcel and from whether the customer is in Sao Paulo. None of those is part
-# of the freight, so nothing here is circular.
+# conclusion: none of the predictors is part of the freight, so it is not circular.
 
 # %% 1.2 transformations and the split
-# log1p on the skewed ones, the same criterion as everywhere else. is_sp is
-# already 0/1
+# log the skewed variables (is_sp stays 0/1)
 log_cols = ["product_weight_g", "volume", "product_length_cm",
             "product_height_cm", "product_width_cm"]
 
@@ -77,8 +72,7 @@ y = np.log1p(data[response])
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=TEST_SIZE, random_state=RANDOM_STATE, shuffle=True)
 
-# standardised so the coefficients are comparable and the penalties in
-# section 4 treat every variable alike
+# scale so coefficients are comparable
 scaler = StandardScaler().fit(X_train)
 Z_train = pd.DataFrame(scaler.transform(X_train), columns=predictors,
                        index=X_train.index)
@@ -89,18 +83,15 @@ print("train:", Z_train.shape, " test:", Z_test.shape)
 print(pd.DataFrame({"skew_before": data[predictors].skew(),
                     "skew_after": X.skew()}).round(2))
 
-# conclusion: 108,625 orders split 75/25. The response is logged too, so the
-# coefficients read as a percentage change in the freight.
+# conclusion: 108,625 orders, split 75/25. the response is logged too.
 
 # %% 2.1 ordinary least squares
-# statsmodels rather than sklearn here, because what is needed is the
-# inference: standard errors, t-tests and the overall F
+# statsmodels gives us the p-values and tests
 ols = sm.OLS(y_train, sm.add_constant(Z_train)).fit()
 print(ols.summary())
 
 # %% 2.2 the coefficients and their t-tests
-# L11. each t asks whether that one variable helps, given all the others.
-# H0: beta_j = 0,  t = beta_j / SE(beta_j)
+# does each variable help, given the others?
 coefficients = pd.DataFrame({
     "coefficient": ols.params,
     "std_error": ols.bse,
@@ -111,15 +102,11 @@ coefficients = pd.DataFrame({
 }).drop(index="const")
 print(coefficients.round(4))
 
-# conclusion: every p-value is below 0.001, but that is not the good news it
-# looks like. volume comes out NEGATIVE at -1.31, which would mean a bigger
-# parcel ships cheaper. That is the signature of multicollinearity, and
-# section 3 measures it.
+# conclusion: all p-values < 0.001, but volume is negative (-1.31), a sign
+# of multicollinearity.
 
 # %% 2.3 the overall F-test
-# L11. the t-tests check one coefficient at a time, the F checks all of them
-# at once against the intercept-only model.
-# H0: beta_1 = ... = beta_p = 0
+# do the predictors help at all, taken together?
 f_test = pd.DataFrame([
     ("F statistic", ols.fvalue),
     ("p value", ols.f_pvalue),
@@ -128,10 +115,7 @@ f_test = pd.DataFrame([
 ], columns=["measure", "value"])
 print(f_test.to_string(index=False))
 
-# conclusion: F is huge and its p-value is 0, so at least one predictor helps
-# and the model beats predicting the mean. With six predictors about 5% of the
-# individual t-tests would clear 0.05 by chance alone; the F-test does not have
-# that problem, which is why it is reported.
+# conclusion: p-value is 0, so the model beats just predicting the mean.
 
 # %% 2.4 how well it fits
 fit = pd.DataFrame([
@@ -144,13 +128,11 @@ fit = pd.DataFrame([
 ], columns=["measure", "value"])
 print(fit.round(4).to_string(index=False))
 
-# conclusion: the model explains about a third of the variation in the logged
-# freight. Low is not the same as wrong: shipping also depends on the distance
-# and the carrier, neither of which is in the data.
+# conclusion: explains about a third of the variation; distance and carrier
+# are missing from the data.
 
 # %% 2.5 residual plot
-# L11. residuals against fitted values. a U shape would mean a missing
-# nonlinear term; random noise is what we want
+# residuals should look like random noise
 fitted = ols.fittedvalues
 residuals = ols.resid
 sample = np.random.default_rng(RANDOM_STATE).choice(len(fitted), 6000, replace=False)
@@ -169,13 +151,10 @@ plt.close(fig)
 
 print("mean residual: %.6f   skew: %.4f" % (residuals.mean(), residuals.skew()))
 
-# conclusion: the residuals sit flat around zero with no U shape, so the model
-# is not missing a nonlinear term.
+# conclusion: residuals are flat around zero, no pattern.
 
 # %% 3.1 multicollinearity: VIF
-# the refresher assigns VIF to this week. VIF_j = 1 / (1 - R2_j), where R2_j
-# comes from regressing predictor j on all the others. Above 5 or 10 the
-# variable is close to a copy of the rest
+# VIF above 5 or 10 means a variable is almost a copy of the others
 vif = pd.DataFrame({
     "variable": predictors,
     "vif": [variance_inflation_factor(Z_train.to_numpy(), i)
@@ -185,9 +164,8 @@ vif["flag"] = np.where(vif.vif > 10, "severe",
                        np.where(vif.vif > 5, "moderate", "fine"))
 print(vif.round(2).to_string(index=False))
 
-# conclusion: volume reaches 1012.24 and the three dimensions sit between 126
-# and 384. That is not a surprise, it is arithmetic: volume IS length times
-# height times width. Only weight at 2.64 and is_sp at 1.00 are clean.
+# conclusion: volume VIF is 1012.24 (it is built from the dimensions). only
+# weight and is_sp are clean.
 
 fig, ax = plt.subplots(figsize=(8.5, 4.8))
 order = vif.sort_values("vif")
@@ -211,29 +189,18 @@ fig.tight_layout()
 fig.savefig(FIGURES / "vif.png", dpi=150, bbox_inches="tight")
 plt.close(fig)
 
-# conclusion: volume reaches 1017.77 and the three dimensions sit between 126
-# and 386. That is not a surprise, it is arithmetic: volume IS length times
-# height times width, so the five of them carry four variables' worth of
-# information. Only weight (2.66) and is_sp (1.00) are clean.
-
 # %% 3.2 multicollinearity: condition number
-# L11 measures the same thing on the whole system instead of variable by
-# variable: kappa = sigma_max / sigma_min of the standardised design
+# the same check for all predictors at once
 kappa = np.linalg.cond(Z_train.to_numpy())
 level = ("severe" if kappa > 1000 else
          "moderate to strong" if kappa > 100 else "weak")
 print("condition number = %.2f  ->  %s collinearity" % (kappa, level))
 
-# conclusion: the condition number says 75.37, which Lecture 11 reads as weak
-# collinearity, while the VIF says severe. They disagree because they ask
-# different questions: the condition number looks at the design as a whole,
-# the VIF at one variable against the rest. With a single near-duplicate among
-# six predictors the VIF is the one to trust here.
+# conclusion: condition number is 75.37 (weak), but VIF says severe. we trust
+# VIF here.
 
 # %% 3.3 the other fix: drop the redundant columns
-# the refresher gives two ways out of collinearity, dropping the duplicate
-# column or shrinking with lambda I. this is the first one, so section 4 can
-# be compared against it
+# fix 1: drop the three dimension columns
 REDUCED = ["product_weight_g", "volume", "is_sp"]
 reduced = sm.OLS(y_train, sm.add_constant(Z_train[REDUCED])).fit()
 reduced_vif = [variance_inflation_factor(Z_train[REDUCED].to_numpy(), i)
@@ -246,16 +213,11 @@ print("\nR2 %.4f -> %.4f   condition number %.2f -> %.2f"
       % (ols.rsquared, reduced.rsquared, kappa,
          np.linalg.cond(Z_train[REDUCED].to_numpy())))
 
-# conclusion: dropping the three dimensions costs 0.0067 of R squared and
-# fixes the sign. volume goes from -1.30 to +0.04, positive, which is what a
-# bigger parcel costing more to ship should look like. The VIF falls from
-# 1012.24 to 2.41 and the condition number from 75.14 to 2.70. The
-# collinearity was never hurting the prediction, only the reading of it.
+# conclusion: costs only 0.0067 of R squared and volume turns positive
+# (+0.04). VIF drops from 1012.24 to 2.41.
 
 # %% 4.1 the regularization path
-# L11. minimise RSS + lambda * penalty(beta). the path shows how each
-# coefficient shrinks as lambda grows
-# the grid and the number of folds are the ones L11 uses in its Python slide
+# fix 2: shrink the coefficients as the penalty grows
 alphas = np.logspace(-3, 3, 100)
 
 ridge_path = np.array([Ridge(alpha=a).fit(Z_train, y_train).coef_ for a in alphas])
@@ -289,9 +251,7 @@ for name, xs, coefs in [("ridge", alphas, ridge_path.T),
                                   "variable": variable, "coefficient": coefs[i]}))
 path = pd.concat(path, ignore_index=True)
 
-# conclusion: the two panels show the difference. Ridge pulls every
-# coefficient towards zero together and none of them ever arrives. Lasso drops
-# them one at a time to exactly zero, which is why it also selects variables.
+# conclusion: Ridge shrinks but never hits zero; Lasso sets some to zero.
 
 # %% 4.2 Ridge, choosing lambda by cross-validation
 ridge = RidgeCV(alphas=alphas, cv=CV_FOLDS).fit(Z_train, y_train)
@@ -304,11 +264,7 @@ dropped = [n for n, c in zip(predictors, lasso.coef_) if abs(c) < 1e-10]
 print("Lasso lambda = %.4f   variables set to zero: %s"
       % (lasso.alpha_, dropped if dropped else "none"))
 
-# conclusion: Lasso drops volume, which is exactly the variable VIF flagged at
-# 1012.24 and the one whose OLS coefficient came out at a nonsensical -1.30.
-# It reaches by cross-validation the same answer section 3.3 reached by hand.
-# L11 predicts this: with groups of correlated predictors Lasso "keeps one and
-# drops the rest".
+# conclusion: Lasso drops volume, the same variable VIF flagged.
 
 # %% 4.4 Elastic Net
 elastic = ElasticNetCV(alphas=alphas, l1_ratio=[0.1, 0.5, 0.7, 0.9, 0.95, 1.0],
@@ -374,12 +330,8 @@ fig.tight_layout()
 fig.savefig(FIGURES / "model_comparison.png", dpi=150, bbox_inches="tight")
 plt.close(fig)
 
-# conclusion: the four models predict the same to two decimals, so at 81,468
-# rows the penalty buys no accuracy. What it buys is a model that can be read:
-# Lasso reaches 5 predictors instead of 6 and loses nothing doing it. Ridge
-# and Elastic Net keep all six, which is also what L11 predicts, since Ridge
-# shares the weight among correlated predictors rather than choosing between
-# them.
+# conclusion: all four models predict the same; Lasso uses 5 predictors
+# instead of 6 and loses nothing.
 
 # %% 5.2 save
 summary = pd.concat([fit, f_test], ignore_index=True)

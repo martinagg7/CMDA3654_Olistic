@@ -1,13 +1,11 @@
 """
-06 - PCA: seven behavioural variables reduced to a plane.
+06 - PCA: seven customer variables down to two.
 
-What this notebook does:
-  1. Picks the seven variables and looks at how they correlate.
-  2. Applies the log transform and standardises them.
-  3. Gets the eigenvalues and decides how many components to keep.
-  4. Reads the eigenvectors: what each component is made of.
-  5. Projects the customers on the plane and draws it.
-
+- Pick the variables and check correlations.
+- Log-transform and standardise.
+- Eigenvalues, and choose how many components to keep.
+- Eigenvectors, contributions and loadings.
+- Project the customers onto the plane.
 
 Input:   data/final/customers.csv
 Tables:  backend/results/06_pca/
@@ -49,9 +47,7 @@ X = customers[pca_cols].copy()
 print(X.shape)
 print(X.describe().T[["mean", "50%", "std", "min", "max"]])
 
-# conclusion: seven variables, five about the purchase and two about the
-# delivery. Frequency, AvgItems and UniqueCategories are left out because they
-# barely vary, and Recency because it correlates at most 0.14 with anything else.
+# conclusion: seven variables, five about the purchase and two about delivery.
 
 # %% 1.2 correlation matrix of the inputs
 corr_raw = X.corr()
@@ -87,12 +83,11 @@ plt.close(fig)
 
 corr_raw.to_csv(RESULTS / "correlation_inputs.csv")
 
-# conclusion: two blocks. Five purchase variables correlate between 0.20 and
-# 0.90, the two delivery ones correlate 0.61, and between the blocks nothing
-# reaches 0.22. The PCA will find one component per block.
+# conclusion: two groups, purchase (0.20 to 0.90) and delivery (0.61).
+# we expect one component per group.
 
 # %% 1.3 transformations
-# AvgDelayDays is not logged: it is negative when an order arrives early
+# no log for AvgDelayDays, it can be negative.
 log_cols = ["Monetary", "AvgPrice", "AvgFreight", "AvgWeight", "AvgInstallments",
             "AvgDeliveryDays"]
 X[log_cols] = np.log1p(X[log_cols])
@@ -100,8 +95,7 @@ X[log_cols] = np.log1p(X[log_cols])
 print(pd.DataFrame({"skew_before": customers[pca_cols].skew(),
                     "skew_after": X.skew()}).round(2))
 
-# conclusion: the log brings every skew under 0.80. AvgDeliveryDays responds
-# best, from 3.88 to 0.04.
+# conclusion: after the log every skew is below 0.80.
 
 # %% 1.4 standardising
 scaler = StandardScaler().fit(X)
@@ -110,8 +104,7 @@ Z = pd.DataFrame(scaler.transform(X), columns=pca_cols)
 print("column means of Z:", Z.mean().abs().max().round(10))
 print("column sds of Z:  ", Z.std().round(2).unique())
 
-# conclusion: means 0 and standard deviations 1. The units were reais, grams
-# and days, so without this the variable in grams would dominate.
+# conclusion: every column has mean 0 and sd 1, so units don't matter.
 
 # %% 1.5 covariance matrix C
 pca = PCA().fit(Z)
@@ -119,15 +112,14 @@ C = pd.DataFrame(pca.get_covariance(), index=pca_cols, columns=pca_cols)
 print(C.round(2))
 print("\ntrace of C:", round(np.trace(C), 2), " variables:", len(pca_cols))
 
-# conclusion: after standardising, C is the correlation matrix, so its diagonal
-# is all ones and the total variance is the number of variables, 7.00.
+# conclusion: C is the correlation matrix; total variance is 7.00.
 
 # %% 1.6 eigenvalues
 eigvals = pca.explained_variance_
 comp_names = [f"PC{i + 1}" for i in range(len(pca_cols))]
 print("eigenvalues:", eigvals.round(2))
 
-# check: the eigenvalues have to add up to the trace
+# check: eigenvalues add up to the trace.
 print("sum of eigenvalues:", round(eigvals.sum(), 2),
       " trace of C:", round(np.trace(C), 2))
 
@@ -135,9 +127,8 @@ condition_number = pca.singular_values_[0] / pca.singular_values_[-1]
 print("smallest eigenvalue:", round(eigvals[-1], 2))
 print("condition number of Z:", round(condition_number, 2))
 
-# conclusion: the eigenvalues add up to 7.00, the trace, so nothing is lost.
-# The smallest is 0.07 and the condition number is 6.36, well under the usual
-# alarm level of 15 to 30, so the variables are not collinear enough to worry.
+# conclusion: eigenvalues add up to 7.00, no variance lost.
+# condition number 6.36, so collinearity is not a concern.
 
 # %% 1.7 explained variance
 variance = pd.DataFrame({
@@ -150,8 +141,7 @@ print(variance.round(2))
 k = 2
 print(f"\nkeeping k = {k}  ({variance.cumulative_pct.iloc[k - 1]:.2f}% of the variance)")
 
-# conclusion: PC1 holds 42.81% and PC2 20.09%. Two components keep 62.89% of
-# the total variance.
+# conclusion: PC1 42.81% and PC2 20.09%, together 62.89%.
 
 # %% 1.8 variance of each component
 fig, ax = plt.subplots(figsize=(8, 4.8))
@@ -172,8 +162,7 @@ fig.tight_layout()
 fig.savefig(FIGURES / "scree_plot.png", dpi=150, bbox_inches="tight")
 plt.close(fig)
 
-# conclusion: the elbow after PC2 is clear. 42.81, then 20.09, then a step down
-# to 12.46 and a slow decay. Everything past PC2 is variance spread thinly.
+# conclusion: clear elbow after PC2 (42.81, 20.09, then 12.46).
 
 # %% 1.9 cumulative variance and k
 fig, ax = plt.subplots(figsize=(8, 4.8))
@@ -200,13 +189,10 @@ fig.tight_layout()
 fig.savefig(FIGURES / "cumulative_variance.png", dpi=150, bbox_inches="tight")
 plt.close(fig)
 
-# conclusion: k = 2 keeps 62.89%. The instructor confirmed this is acceptable
-# as long as the choice is explained, and the elbow is the explanation.
+# conclusion: k = 2 keeps 62.89%, backed by the elbow.
 
 # %% 1.10 eigenvectors
-# sklearn stores them as rows of components_, so they are transposed here.
-# the sign of an eigenvector is arbitrary and is flipped so PC1 grows with the
-# size of the purchase and PC2 with how slow and late the delivery was
+# flip signs so PC1 grows with purchase size and PC2 with late delivery.
 vectors = pca.components_.T
 flip = np.where(vectors[np.abs(vectors).argmax(axis=0), range(len(pca_cols))] < 0, -1, 1)
 vectors = vectors * flip
@@ -216,11 +202,10 @@ print(V.round(2))
 print("\nV.T @ V is the identity:",
       np.allclose(V.to_numpy().T @ V.to_numpy(), np.eye(len(pca_cols))))
 
-# conclusion: V.T @ V is the identity, so the new axes are perpendicular and
-# of length one, as they should be.
+# conclusion: the new axes are perpendicular and have length one.
 
 # %% 1.11 contribution of each variable to each component
-# squared loadings as percentages: each column adds up to 100
+# squared weights as %, each column adds up to 100.
 contribution = (V ** 2) * 100
 print(contribution.round(2))
 print("\ncolumns add up to:", contribution.sum().round(2).unique())
@@ -251,13 +236,11 @@ fig.tight_layout()
 fig.savefig(FIGURES / "variable_contribution.png", dpi=150, bbox_inches="tight")
 plt.close(fig)
 
-# conclusion: PC1 is made of five variables and none passes 27.30%, so it is a
-# genuine composite. PC2 is AvgDeliveryDays 47.41% against AvgDelayDays 46.36%,
-# an even split between two ways of measuring the same delivery.
+# conclusion: PC1 mixes five variables (none above 27.30%).
+# PC2 is AvgDeliveryDays 47.41% and AvgDelayDays 46.36%.
 
 # %% 1.12 variance of each variable held by the first k components
-# the same squared weights scaled by the eigenvalues, read by row: each row
-# adds up to 100
+# share of each variable's variance held by each component (rows add to 100).
 held = pd.DataFrame(
     (V.to_numpy() ** 2) * eigvals / np.diag(C.to_numpy())[:, None] * 100,
     index=pca_cols, columns=comp_names)
@@ -292,9 +275,7 @@ fig.tight_layout()
 fig.savefig(FIGURES / "variance_held.png", dpi=150, bbox_inches="tight")
 plt.close(fig)
 
-# conclusion: with two components Monetary keeps 83.53% and AvgDeliveryDays
-# 75.85%, but AvgInstallments only 30.89%. That one lives in PC3 and cannot be
-# read on the map.
+# conclusion: with k = 2, Monetary keeps 83.53% but AvgInstallments only 30.89%.
 
 # %% 1.13 scores
 Y = pd.DataFrame(pca.transform(Z) * flip, columns=comp_names)
@@ -303,12 +284,10 @@ print(Y.head().round(2))
 print("\nvariance of the scores:", Y.var().round(2).to_numpy())
 print("eigenvalues:          ", eigvals.round(2))
 
-# conclusion: the variance of each score column equals its eigenvalue, which is
-# the check that the projection is right. Every customer now has 2 numbers
-# instead of 7.
+# conclusion: score variances match the eigenvalues; each customer is now 2 numbers.
 
 # %% 1.14 the loadings
-# the correlation between each variable and each component
+# correlation between each variable and each component.
 loadings = V.iloc[:, :k] * np.sqrt(eigvals[:k])
 print(loadings.round(2))
 
@@ -317,12 +296,9 @@ ylabel = f"PC2 ({variance.explained_pct.iloc[1]:.2f}%)  -  slow and late deliver
 
 loadings.to_csv(RESULTS / "loadings.csv")
 
-# conclusion: the five purchase variables correlate between 0.53 and 0.90 with
-# PC1 and almost nothing with PC2; the two delivery ones the other way round.
-# The two axes carry different information.
+# conclusion: purchase variables load on PC1 (0.53 to 0.90), delivery ones on PC2.
 
 # %% 1.15 the customers on the plane
-# all 92,069, not a sample, so no extreme value is left out
 fig, ax = plt.subplots(figsize=(8.5, 7))
 
 sc = ax.scatter(Y.PC1, Y.PC2, s=2, alpha=0.3,
@@ -341,9 +317,8 @@ fig.tight_layout()
 fig.savefig(FIGURES / "customers_plane.png", dpi=150, bbox_inches="tight")
 plt.close(fig)
 
-# conclusion: the colour gradient runs left to right, which confirms PC1 is the
-# size of the purchase. The long tail upwards and none downwards makes sense:
-# an order can arrive 200 days late, never 200 days early.
+# conclusion: colour grows left to right, so PC1 is purchase size.
+# the tail only goes up: orders can be very late, never very early.
 
 # %% 1.16 save
 scores = Y.iloc[:, :k].copy()
@@ -373,7 +348,6 @@ print(summary)
 variance.rename_axis("component").reset_index().to_csv(
     TABLES / "pca_components.csv", index=False, float_format="%.4f")
 
-# the four per-variable tables share an index, so they go out as one
 pca_variables = pd.DataFrame({
     "eigvec_PC1": V.PC1, "eigvec_PC2": V.PC2,
     "loading_PC1": loadings.PC1, "loading_PC2": loadings.PC2,

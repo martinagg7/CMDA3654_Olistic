@@ -1,13 +1,11 @@
 """
-08 - Classification: separating high-value orders with LDA.
+08 - LDA: separate high-value orders.
 
-What this notebook does:
-  1. Takes high_value as the class, and says which variables may see it.
-  2. Transforms them and splits the data, shuffled and stratified.
-  3. Fits the LDA and reads the pieces the formulary asks for.
-  4. Projects the orders on the discriminant axis.
-  5. Evaluates it: accuracy, confusion matrix, ROC and cross-validation.
-
+  1. pick the class and the variables
+  2. transform and split the data
+  3. fit the LDA
+  4. project orders onto the LDA axis
+  5. evaluate the model
 
 Input:   data/final/orders.csv
 Tables:  backend/results/08_lda/ and data/final/tables/
@@ -46,7 +44,7 @@ TEST_SIZE = 0.25
 N_CATEGORIES = 10
 
 # %% load
-# one row per order: payment_value is an order amount repeated on its lines
+# one row per order
 df = pd.read_csv(FINAL / "orders.csv")
 orders = df.groupby("order_id").first()
 print(orders.shape)
@@ -60,8 +58,7 @@ print(balance.round(2))
 base_rate = balance.pct.max() / 100
 print("\nbase rate to beat (majority class): %.4f" % base_rate)
 
-# conclusion: 54.15% low value against 45.85% high. Any model has to beat
-# 54.15% to be worth anything.
+# conclusion: 54.15% low value, 45.85% high value. the model must beat 54.15%.
 
 fig, ax = plt.subplots(figsize=(6, 4.2))
 bars = ax.bar(balance.index, balance.pct, color=[PALETTE[2], PALETTE[1]], width=0.55)
@@ -81,8 +78,7 @@ plt.close(fig)
 balance.to_csv(RESULTS / "class_balance.csv")
 
 # %% 1.2 which variables go in
-# price and freight_value are NOT included: both are summands of payment_value,
-# which is what defines the class
+# leave out price and freight_value (they define the class)
 numeric_cols = ["product_weight_g", "volume", "product_description_lenght",
                 "payment_installments"]
 
@@ -90,13 +86,11 @@ orders = orders.assign(
     volume=orders.product_length_cm * orders.product_height_cm * orders.product_width_cm)
 print(orders[numeric_cols].describe().T[["mean", "50%", "std", "min", "max"]])
 
-# conclusion: price and freight_value are deliberately excluded. Both are
-# summands of payment_value, which is what defines the class, so a model using
-# them would be answering its own question. The rule price + freight > 114.26
-# alone classifies 95.42% of orders with no model at all.
+# conclusion: price and freight would give the answer away; they alone
+# classify 95.42% of orders correctly.
 
-# %% 1.3 transformations: log and category
-# log1p on the three skewed ones, same criterion as notebook 05
+# %% 1.3 transformations
+# log the three skewed variables
 log_cols = ["product_weight_g", "volume", "product_description_lenght"]
 
 X = orders[numeric_cols].copy()
@@ -106,7 +100,7 @@ print(pd.DataFrame({"skew_before": orders[numeric_cols].skew(),
                     "skew_after": X.skew()}).round(2))
 
 # %% 1.4 shuffle and stratified split
-# shuffled and stratified so both halves keep the 54/46 balance
+# stratified split keeps the 54/46 balance
 X["category"] = orders.product_category_name
 X, y = X.dropna(), y.loc[X.dropna().index]
 
@@ -116,8 +110,7 @@ X_train, X_test, y_train, y_test = train_test_split(
 print("train: %6d orders  (%.2f%% high value)" % (len(y_train), y_train.mean() * 100))
 print("test:  %6d orders  (%.2f%% high value)" % (len(y_test), y_test.mean() * 100))
 
-# the ten commonest categories are picked on the TRAINING half only, so nothing
-# about the test half leaks into the design of the variables
+# top ten categories, picked from the training half only
 top = X_train.category.value_counts().head(N_CATEGORIES)
 grouping = top.to_frame("orders_in_train")
 grouping["pct_of_train"] = grouping.orders_in_train / len(X_train) * 100
@@ -126,18 +119,14 @@ print("these %d categories cover %.2f%% of the training orders, the other %d go 
       % (N_CATEGORIES, grouping.pct_of_train.sum(),
          X.category.nunique() - N_CATEGORIES))
 
-# conclusion: the ten commonest categories cover 63.80% of the training
-# orders. They are picked on the training half only, so nothing about the test
-# half leaks into the design of the variables.
+# conclusion: the top ten categories cover 63.80% of training orders.
 
 for part in (X_train, X_test):
     part["category"] = part.category.where(part.category.isin(top.index), "other")
 
 grouping.to_csv(RESULTS / "category_grouping.csv")
 
-# the numeric columns are standardised so the weights of w are comparable; the
-# category becomes ten dummies with 'other' dropped as the reference level, so
-# the columns do not add up to 1 on every row and S_W stays invertible
+# scale numbers, turn category into dummies ('other' is the reference)
 prep = ColumnTransformer([
     ("num", StandardScaler(), numeric_cols),
     ("cat", OneHotEncoder(drop=["other"], handle_unknown="ignore",
@@ -156,59 +145,51 @@ feature_names = [c for c in numeric_cols] + [
 print("design matrix:", model.named_steps["prep"].transform(X_train).shape)
 
 # %% 2.1 mean of each class
-# L1 and L2. means_ holds the centre of each class; their difference says in
-# which direction the classes differ
 mu0, mu1 = lda.means_
 means = pd.DataFrame({"class_0": mu0, "class_1": mu1}, index=feature_names)
 means["difference"] = means.class_1 - means.class_0
 print(means.round(3).sort_values("difference", key=abs, ascending=False).head(8))
 means.to_csv(RESULTS / "class_means.csv")
 
-# %% 2.2 within-class scatter S_W
-# L3. with store_covariance the estimator keeps the pooled within-class
-# covariance; the scatter is that covariance times the degrees of freedom
+# %% 2.2 within-class scatter
+# spread inside each class
 n_train = len(y_train)
 S_W = lda.covariance_ * (n_train - 2)
 print("S_W is %d x %d, trace = %.2f" % (*S_W.shape, np.trace(S_W)))
 
-# %% 2.3 between-class scatter S_B
-# L4. how far the class centres sit from the overall centre
+# %% 2.3 between-class scatter
+# how far the class centres are from the overall centre
 priors = lda.priors_
 mu = priors @ lda.means_
 diff = lda.means_ - mu
 S_B = (priors * n_train) * diff.T @ diff
 print("S_B is %d x %d, trace = %.2f" % (*S_B.shape, np.trace(S_B)))
 
-# the check from the formulary: with two classes S_B has rank 1, so det = 0
+# check: with two classes the rank should be 1
 print("det(S_B) = %.2e   rank(S_B) = %d  (1 with two classes)"
       % (np.linalg.det(S_B), np.linalg.matrix_rank(S_B)))
 
-# conclusion: det(S_B) is zero and its rank is 1, as it has to be with two
-# classes. There is only one useful direction to project onto.
+# conclusion: rank is 1, so there is only one useful direction.
 
 # %% 2.4 the direction w
-# L6, L7 and L8. scalings_ is the eigenvector of S_W^-1 S_B, the line the
-# points get projected onto
+# the line we project the orders onto
 w = lda.scalings_[:, 0]
 
-# the check from the formulary: w has to be proportional to S_W^-1 (mu1 - mu0)
+# check w against the formulary
 w_check = np.linalg.solve(S_W, mu1 - mu0)
 ratio = w / w_check
 print("w is proportional to S_W^-1 (mu1 - mu0):",
       np.allclose(ratio, ratio[0], rtol=1e-6))
 
-# pointed so that class 1, the high-value orders, falls on the positive side
+# make high-value orders land on the positive side
 if (mu1 - mu0) @ w < 0:
     w = -w
 
-# the Fisher criterion: the separation the best direction achieves, which is
-# the one non-zero eigenvalue of S_W^-1 S_B
+# fisher criterion: how well this direction separates the classes
 fisher = (w @ S_B @ w) / (w @ S_W @ w)
 print("Fisher criterion J(w) = largest eigenvalue = %.4f" % fisher)
 
-# conclusion: w comes out proportional to S_W^-1 (mu1 - mu0), which is the
-# check the formulary gives. J(w) = 0.4367 is the separation that direction
-# achieves, signal divided by noise.
+# conclusion: w passes the check; fisher criterion is 0.4367.
 
 direction = pd.Series(w, index=feature_names).sort_values()
 print("\nthe weights that push hardest:")
@@ -236,14 +217,14 @@ plt.close(fig)
 direction.to_frame("weight").to_csv(RESULTS / "lda_direction.csv")
 
 # %% 2.5 projecting the points
-# L9. every order, however many variables it had, becomes one number
+# each order becomes one number
 Z_train = model.named_steps["prep"].transform(X_train)
 Z_test = model.named_steps["prep"].transform(X_test)
 proj_train, proj_test = Z_train @ w, Z_test @ w
 print("training projections: min %.2f  max %.2f" % (proj_train.min(), proj_train.max()))
 
 # %% 2.6 projected means and threshold
-# L10. where each class centre lands on the line, and the midpoint between them
+# class centres on the line and the midpoint between them
 m0, m1 = mu0 @ w, mu1 @ w
 threshold = (m0 + m1) / 2
 print("m0 = %.4f   m1 = %.4f   threshold = %.4f" % (m0, m1, threshold))
@@ -252,15 +233,12 @@ print("the check: m_j equals the mean of the projected points of class j:",
                              proj_train[y_train == 1].mean()]))
 
 # %% 2.7 classify
-# L11. which side of the threshold the order falls on. the estimator's own
-# predict uses the priors as well, so both are reported
+# classify by which side of the threshold an order falls
 pred = (proj_test > threshold).astype(int)
 print("midpoint rule agrees with the estimator on %.2f%% of the test orders"
       % ((pred == model.predict(X_test)).mean() * 100))
 
-# conclusion: the midpoint rule and the estimator agree on 95.61% of the test
-# orders. They differ because sklearn also uses the class priors, which shifts
-# the threshold slightly away from the midpoint.
+# conclusion: our rule and sklearn agree on 95.61% of test orders.
 print("first ten test orders predicted:", pred[:10])
 
 # %% 3.1 accuracy against the base rate
@@ -271,16 +249,14 @@ print("lift                      : %+.4f" % (accuracy - base_rate))
 print("accuracy on the train half: %.4f" % accuracy_score(y_train, (proj_train > threshold).astype(int)))
 
 # %% 3.2 the two classes on the LDA axis
-# the figure that answers whether the LDA separates: one hump per class
+# do the two classes form separate humps?
 d0, d1 = proj_test[y_test == 0], proj_test[y_test == 1]
 cohen_d = (d1.mean() - d0.mean()) / np.sqrt((d0.var() + d1.var()) / 2)
 overlap = (d1 < np.median(d0)).mean() * 100
 print("Cohen d between the two projections: %.3f" % cohen_d)
 print("high-value orders below the median of the low ones: %.2f%%" % overlap)
 
-# conclusion: Cohen d = 1.27 between the two projections, where 0.8 already
-# counts as large, and only 11.41% of high-value orders fall below the median
-# of the low-value ones. The axis separates them well.
+# conclusion: cohen d is 1.27, a large gap. the axis separates the classes well.
 
 fig, ax = plt.subplots(figsize=(9.5, 5))
 bins = np.linspace(min(d0.min(), d1.min()), max(d0.max(), d1.max()), 70)
@@ -309,10 +285,8 @@ report = pd.DataFrame(classification_report(
     output_dict=True)).T.loc[["low value", "high value"]]
 print("\n", report.round(3))
 
-# conclusion: the accuracy hides where it fails. 77.37% of cheap orders are
-# caught but only 70.50% of expensive ones, so 3,216 high-value orders are
-# missed. If the use is finding valuable orders, that is the number that
-# matters.
+# conclusion: catches 77.37% of low-value orders but only 70.50% of
+# high-value ones (3,216 missed).
 
 fig, ax = plt.subplots(figsize=(5.8, 5))
 im = ax.imshow(cm / cm.sum(axis=1, keepdims=True) * 100, cmap="Greens", vmin=0, vmax=100)
@@ -337,7 +311,7 @@ confusion.to_csv(RESULTS / "confusion_lda.csv")
 report.to_csv(RESULTS / "classification_report.csv")
 
 # %% 3.4 ROC curve and AUC
-# the projection is the score: sliding the threshold along it traces the curve
+# use the projection as the score
 fpr, tpr, _ = roc_curve(y_test, proj_test)
 auc = roc_auc_score(y_test, proj_test)
 print("AUC = %.4f   (0.50 is chance, 1.00 is perfect)" % auc)
@@ -361,15 +335,13 @@ pd.DataFrame({"fpr": fpr[::step], "tpr": tpr[::step]}).to_csv(
     RESULTS / "roc_points.csv", index=False, float_format="%.5f")
 
 # %% 3.5 cross-validation
-# the whole pipeline refitted on five different splits: is the result stable
+# 5-fold check that the result is stable
 scores = cross_val_score(model, X_train, y_train, cv=5, scoring="accuracy")
 cv = pd.Series(scores, index=[f"fold {i + 1}" for i in range(5)])
 print(cv.round(4))
 print("\nmean %.4f   sd %.4f   test half %.4f" % (cv.mean(), cv.std(), accuracy))
 
-# conclusion: cross-validation gives 74.73% with a standard deviation of 0.36
-# points, matching the 74.22% on the test half. The result is stable and not a
-# lucky split.
+# conclusion: cv gives 74.73% (sd 0.36), close to 74.22% on test. stable.
 
 summary = pd.DataFrame([
     ("orders", len(orders)),
@@ -388,7 +360,6 @@ cv.to_frame("accuracy").to_csv(RESULTS / "cross_validation.csv")
 print(summary)
 
 # %% tables for the dashboard
-# one row per model, so adding KNN later appends a row instead of a file
 models = pd.DataFrame([{
     "model": "LDA", "accuracy": accuracy, "auc": auc, "base_rate": base_rate,
     "lift": accuracy - base_rate, "cohen_d": cohen_d,
@@ -411,15 +382,11 @@ cm_long.insert(0, "model", "LDA")
 cm_long["pct_of_real"] = cm_long.n / cm_long.groupby("real").n.transform("sum") * 100
 cm_long.to_csv(TABLES / "confusion.csv", index=False, float_format="%.4f")
 
-# the weight of every variable on the discriminant axis, sorted so the front end
-# draws the bars without sorting them again
 lda_weights = (direction.rename_axis("variable").rename("weight").reset_index()
                .sort_values("weight", ascending=False))
 lda_weights["pushes_towards"] = np.where(lda_weights.weight > 0, "high value", "low value")
 lda_weights.to_csv(TABLES / "lda_weights.csv", index=False, float_format="%.4f")
 
-# every test order on the axis, with its real class, so the separation
-# histogram is a filter and a redraw rather than a recomputation
 lda_axis = pd.DataFrame({
     "projection": proj_test,
     "real": np.where(y_test == 1, "high value", "low value"),
@@ -427,7 +394,6 @@ lda_axis = pd.DataFrame({
 })
 lda_axis.to_csv(TABLES / "lda_axis.csv", index=False, float_format="%.4f")
 
-# the three vertical lines that go on top of that histogram
 lda_cuts = pd.DataFrame([
     {"line": "m0 - centre of low value", "value": m0},
     {"line": "m1 - centre of high value", "value": m1},
@@ -435,7 +401,6 @@ lda_cuts = pd.DataFrame([
 ])
 lda_cuts.to_csv(TABLES / "lda_cuts.csv", index=False, float_format="%.4f")
 
-# the class split, for the base-rate badge
 balance.rename_axis("class").reset_index().to_csv(
     TABLES / "class_balance.csv", index=False, float_format="%.4f")
 

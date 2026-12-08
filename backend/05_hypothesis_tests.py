@@ -1,19 +1,9 @@
 """
 05 - Hypothesis testing and normality.
 
-What this notebook does:
-  1. Tests whether freight costs more outside Sao Paulo.
-  2. Tests whether orders are worth more at the weekend.
-  3. Runs Shapiro-Wilk and Kolmogorov-Smirnov on both views.
-  4. Repeats them after log1p and says which transform to use.
-  5. Draws the Q-Q plots and writes their points out.
-
-
-Input:   data/final/orders.csv and data/final/customers.csv
-Tables:  backend/results/05_hypothesis_tests/ and data/final/tables/
-Figures: backend/figures/05_hypothesis_tests/
-
-
+- t-tests: freight outside SP, order value at the weekend.
+- Shapiro-Wilk and KS normality checks, raw and after log1p.
+- Q-Q plots.
 """
 
 # %% setup
@@ -35,8 +25,8 @@ RESULTS.mkdir(parents=True, exist_ok=True)
 TABLES.mkdir(parents=True, exist_ok=True)
 FIGURES.mkdir(parents=True, exist_ok=True)
 
-SAMPLE = 5_000      # scipy warns that Shapiro is unreliable past this
-QQ_POINTS = 2_000   # enough to draw the tail without a million markers
+SAMPLE = 5_000
+QQ_POINTS = 2_000
 SEED = 42
 
 # %% load
@@ -52,12 +42,10 @@ def welch(a, b):
     return t, p, d
 
 
-# conclusion: the t says whether a difference exists, Cohen d says whether it is
-# big enough to care about. With n in the hundreds of thousands the p-value goes
-# to zero on its own, so d is what carries the conclusion.
+# conclusion: with this many rows p is almost always 0, so we judge by Cohen's d.
 
-# %% 1.2 test one: freight outside Sao Paulo
-# H0: the mean freight is the same inside and outside SP.
+# %% 1.2 test one: shipping cost outside Sao Paulo
+# H0: same average freight inside and outside SP.
 outside = orders.loc[orders.customer_state != "SP", "freight_value"]
 inside = orders.loc[orders.customer_state == "SP", "freight_value"]
 t1, p1, d1 = welch(outside, inside)
@@ -65,14 +53,11 @@ t1, p1, d1 = welch(outside, inside)
 print(f"outside SP {outside.mean():.2f}   SP {inside.mean():.2f}")
 print(f"t = {t1:.4f}   p = {p1:.4f}   d = {d1:.4f}")
 
-# conclusion: 23.51 against 15.14 reais, 55% more, and H0 is rejected. d = 0.571
-# is a medium effect, which is what holds the claim up: Olist's sellers sit in
-# Sao Paulo, so a parcel to anywhere else travels much further. The test runs at
-# product-line level, where lines inside one order are not independent, so n is
-# inflated and the effect size matters more than the p.
+# conclusion: 23.51 vs 15.14 reais (55% more), medium effect (d 0.571).
+# we reject H0: shipping costs more outside SP.
 
 # %% 1.3 test two: order value at the weekend
-# H0: the mean order value is the same at the weekend and on weekdays.
+# H0: same average order value on weekends and weekdays.
 by_order = orders.groupby("order_id").agg(
     payment=("payment_value", "first"),
     purchase=("order_purchase_timestamp", "first"),
@@ -84,11 +69,8 @@ print(f"weekend {by_order.payment[weekend].mean():.2f}   "
       f"weekday {by_order.payment[~weekend].mean():.2f}")
 print(f"t = {t2:.4f}   p = {p2:.4f}   d = {d2:.4f}")
 
-# conclusion: 158.57 against 160.50, p = 0.2484, so H0 is not rejected. Read
-# with the weekday series of notebook 04 it gives the cleanest finding of the
-# project: Saturday has a third fewer orders but each one is worth the same.
-# The weekend changes how often Brazilians buy, not how much they spend. This
-# one is collapsed to one row per order, because the claim is about orders.
+# conclusion: 158.57 vs 160.50, p 0.2484, so we keep H0.
+# weekends have fewer orders, but each one is worth the same.
 
 tests_t = pd.DataFrame([
     {"test": "freight outside SP vs SP",
@@ -103,8 +85,7 @@ print(tests_t)
 tests_t.to_csv(RESULTS / "t_tests.csv", index=False)
 
 # %% 2.1 which variables are checked for normality
-# payment_value is read once per order, not once per line, because it describes
-# the order and repeating it would count the big ones several times.
+# payment_value once per order, so big orders aren't counted twice.
 order_view = {"price": orders.price,
               "freight_value": orders.freight_value,
               "payment_value": by_order.payment,
@@ -115,10 +96,9 @@ customer_view = {col: customers[col] for col in
 
 CHECKS = [("order", order_view), ("customer", customer_view)]
 
-# conclusion: the four money and size variables of the order view, and the eight
-# the customer view is built from. Twelve in all.
+# conclusion: 12 variables, 4 from the order view and 8 from the customer view.
 
-# %% 2.2 Shapiro-Wilk and Kolmogorov-Smirnov, before and after log1p
+# %% 2.2 normality tests, raw and log1p
 def normality(series):
     s = series.dropna().sample(SAMPLE, random_state=SEED)
     z = (s - s.mean()) / s.std()
@@ -149,14 +129,8 @@ normality_tests = pd.DataFrame(rows)
 print(normality_tests.round(4).to_string(index=False))
 normality_tests.to_csv(RESULTS / "normality_tests.csv", index=False)
 
-# conclusion: Shapiro returns a W between 0 and 1 where 1 is the perfect normal;
-# KS returns the largest gap from the theoretical normal, so there 0 is the good
-# end. No money or size variable is normal raw, W between 0.41 and 0.62, and
-# log1p fixes all of them: Monetary goes 0.47 to 0.99.
-# Recency is the documented exception. It is already almost symmetric raw
-# (skew 0.45) and the log makes it worse (-1.28), so it is left alone.
-# AvgDelayDays cannot be logged at all: it is negative when an order arrives
-# early, which is most of the time.
+# conclusion: no money or size variable is normal raw; log1p fixes them.
+# Recency stays raw, and AvgDelayDays can't be logged (it has negatives).
 
 # %% 2.3 the Q-Q points
 def qq(series):
@@ -180,8 +154,7 @@ qq_points = pd.concat(points, ignore_index=True)
 print(qq_points.shape, "|", qq_points.groupby(["view", "variable", "state"]).ngroups, "series")
 qq_points.to_csv(RESULTS / "qq_points.csv", index=False, float_format="%.4f")
 
-# conclusion: 23 series of 2,000 points. They are written out so the dashboard
-# redraws the plot without recomputing the theoretical quantiles.
+# conclusion: 23 series of 2,000 points, saved for the dashboard.
 
 
 # %% 2.4 the Q-Q plots
@@ -210,9 +183,8 @@ def draw_qq(view, cols, filename, title):
 draw_qq("order", list(order_view), "qq_order_view.png", "Q-Q plots, order view")
 draw_qq("customer", list(customer_view), "qq_customer_view.png", "Q-Q plots, customer view")
 
-# conclusion: a straight diagonal means normality. Raw, every panel bends up at
-# the right: the long tail of large orders. After log1p they straighten, except
-# Recency, which was straight to begin with and bends after the transform.
+# conclusion: raw data curves up on the right (long tail of big orders).
+# after log1p the points straighten out, except Recency.
 
 # %% tables for the dashboard
 tests_t.to_csv(TABLES / "tests_t.csv", index=False, float_format="%.4f")

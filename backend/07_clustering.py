@@ -1,17 +1,14 @@
 """
 07 - Clustering: what kinds of buyer Olist has.
 
-What this notebook does:
-  1. Runs k-means on the PCA plane for k from 1 to 10.
-  2. Reads the elbow and the silhouette to choose k.
-  3. Describes each segment in the original units.
-  4. Crosses the segments against the variables kept out of the PCA.
-  5. Flags the customers that sit far from their own centroid.
+- k-means on the PCA plane for k from 1 to 10.
+- Choose k with the elbow and the silhouette.
+- Profile each segment.
+- Flag customers far from their centroid.
 
 Input:   data/processed/customers_pca.csv and data/final/customers.csv
 Tables:  backend/results/07_clustering/ and data/final/tables/
 Figures: backend/figures/07_clustering/
-
 """
 
 # %% setup
@@ -37,13 +34,11 @@ TABLES.mkdir(parents=True, exist_ok=True)
 FIGURES.mkdir(parents=True, exist_ok=True)
 
 RANDOM_STATE = 42
-K_RANGE = range(1, 11)        # L14: "in practice we vary k from 1 to about 10"
-SILHOUETTE_SAMPLE = 10000     # all 92,069 would need 8.5 billion pairwise distances
+K_RANGE = range(1, 11)        # k from 1 to 10
+SILHOUETTE_SAMPLE = 10000
 
-# %% 1.1 the data and why it is this data
-# the PCA scores, not the raw variables: PC1 and PC2 are already on comparable
-# scales (their variances are the eigenvalues) and they are orthogonal, so the
-# Euclidean distance k-means uses is not dominated by one direction
+# %% 1.1 the data
+# cluster on the PCA scores, so no variable dominates the distance.
 scores = pd.read_csv(PROCESSED / "customers_pca.csv")
 customers = pd.read_csv(FINAL / "customers.csv")
 Y = scores[["PC1", "PC2"]].to_numpy()
@@ -51,11 +46,7 @@ print(scores.shape)
 print(scores[["PC1", "PC2"]].describe().T[["mean", "std", "min", "max"]].round(2))
 
 # %% 1.2 k-means for k = 1 to 10
-# L14, the four steps: choose k, place the centroids, assign every point to the
-# nearest one by Euclidean distance, recompute the centroids as the mean of
-# their points, repeat until nobody moves.
-# k-means++ seeds the centroids apart instead of at random, and n_init runs the
-# whole thing ten times keeping the lowest WSS, which avoids a bad local optimum
+# k-means++ start, 10 runs per k, keep the best one.
 rows = []
 for k in K_RANGE:
     km = KMeans(n_clusters=k, init="k-means++", n_init=10,
@@ -68,13 +59,11 @@ selection = pd.DataFrame(rows, columns=["k", "wss", "silhouette"])
 selection["wss_drop_pct"] = -selection.wss.pct_change() * 100
 print(selection.round(4).to_string(index=False))
 
-# conclusion: the WSS falls 42.81% going from k = 1 to 2 and keeps dropping
-# 25.08% at k = 4. The silhouette peaks at k = 2 with 0.3893 and is still
-# 0.3537 at k = 4.
+# conclusion: silhouette is highest at k = 2 (0.3893), still 0.3537 at k = 4.
+# WSS is still dropping 25.08% at k = 4.
 
 # %% 1.3 the elbow
-# L14. WSS is the within-cluster sum of squared errors. It is largest at k = 1
-# and can never go up. The elbow is where it stops falling sharply
+# the elbow is where WSS stops falling fast.
 K = 4
 
 fig, ax = plt.subplots(figsize=(8, 4.8))
@@ -100,9 +89,7 @@ fig.savefig(FIGURES / "elbow.png", dpi=150, bbox_inches="tight")
 plt.close(fig)
 
 # %% 1.4 the silhouette
-# L14. S_i = (b - a) / max(a, b), where a is the average distance to the points
-# of its own cluster and b the average distance to the nearest other cluster.
-# It runs from -1 to 1; near 0 means overlapping clusters
+# silhouette goes from -1 to 1; near 0 means the clusters overlap.
 sil = selection.dropna(subset=["silhouette"])
 
 fig, ax = plt.subplots(figsize=(8, 4.8))
@@ -131,10 +118,8 @@ plt.close(fig)
 selection.to_csv(RESULTS / "k_selection.csv", index=False)
 
 # %% 1.5 the decision
-# the silhouette peaks at k = 2, but it only falls 0.035 by k = 4 while the WSS
-# still drops 25.08% there. k = 2 splits on PC1 alone and leaves PC2 unused,
-# which throws away the delivery axis the whole PCA was built to carry. k = 4
-# keeps it and isolates the segment that matters commercially
+# k = 4: silhouette barely drops, and it keeps the delivery axis (PC2).
+# k = 2 would only split on PC1.
 print(f"\nhighest silhouette at k = {best} ({sil.silhouette.max():.4f})")
 print(f"k chosen = {K} (silhouette {selection.silhouette[selection.k == K].iat[0]:.4f}, "
       f"WSS still dropping {selection.wss_drop_pct[selection.k == K].iat[0]:.2f}%)")
@@ -149,12 +134,10 @@ print(centroids.round(3))
 print("\niterations to converge:", km.n_iter_)
 print("sizes:", np.bincount(labels))
 
-# conclusion: four segments of 16.73%, 31.33%, 36.89% and 15.05%, converged in
-# 16 iterations.
+# conclusion: four segments of 16.73%, 31.33%, 36.89% and 15.05%.
 
 # %% 1.7 silhouette per point and per cluster
-# the per-point values on the same sample, grouped by cluster: a cluster with
-# many negative bars is one whose points sit closer to a different centre
+# silhouette per customer; negative means closer to another cluster.
 rng = np.random.default_rng(RANDOM_STATE)
 idx = rng.choice(len(Y), SILHOUETTE_SAMPLE, replace=False)
 sample_sil = silhouette_samples(Y[idx], labels[idx])
@@ -166,9 +149,8 @@ per_cluster = pd.DataFrame({
 }, index=pd.Index(range(K), name="cluster"))
 print(per_cluster.round(4))
 
-# conclusion: clusters 1 and 2 are solid at 0.39 and 0.38 with almost no
-# negative points. Clusters 0 and 3 are looser, and cluster 3 has 10.77%
-# negative, which is expected: it is a tail, not a dense blob.
+# conclusion: clusters 1 and 2 are solid (0.39 and 0.38).
+# clusters 0 and 3 are looser; 10.77% of cluster 3 is negative.
 
 fig, ax = plt.subplots(figsize=(8, 6))
 lower = 10
@@ -212,9 +194,6 @@ ax.axvline(0, color=GRID, linewidth=0.8)
 ax.set_title(f"The {K} segments on the PCA plane  (n = {len(Y):,})")
 ax.set_xlabel("PC1 (42.81%)  -  size of the purchase")
 ax.set_ylabel("PC2 (20.09%)  -  slow and late delivery")
-# the scatter markers are 2 pt so they would be invisible in the legend, and
-# markerscale would blow the centroid cross up with them: each handle is sized
-# explicitly instead
 legend = ax.legend(loc="upper right", framealpha=0.95)
 for handle in legend.legend_handles:
     handle.set_alpha(1)
@@ -225,8 +204,7 @@ fig.savefig(FIGURES / "cluster_scatter.png", dpi=150, bbox_inches="tight")
 plt.close(fig)
 
 # %% 1.9 who they are, in real units
-# the centroids live in PCA space and mean nothing on their own, so each
-# segment is described by the average of the ORIGINAL variables of its members
+# describe each segment by its averages on the original variables.
 PROFILE = ["Monetary", "AvgPrice", "AvgFreight", "AvgWeight", "AvgInstallments",
            "AvgDeliveryDays", "AvgDelayDays", "Recency", "Frequency"]
 
@@ -241,14 +219,10 @@ profiles.insert(1, "pct", profiles.n / len(joined) * 100)
 profiles = profiles.join(per_cluster)
 print(profiles.round(2).to_string())
 
-# conclusion: cluster 3 is the finding. 13,860 customers who wait 26.51 days
-# and receive their order 1.34 days LATE, while every other segment receives it
-# 12 to 15 days EARLY. It is the only group with a positive delay, and with
-# k = 2 it does not exist at all. Recency and Frequency are flat across all
-# four, confirming once more that they separate nobody.
+# conclusion: cluster 3 (13,860 customers) gets orders 1.34 days late.
+# every other segment gets them 12 to 15 days early.
 
-# the same profile standardised, so the figure shows which variable makes each
-# segment different rather than which variable happens to be large
+# standardised profile for the heatmap.
 overall_mean, overall_sd = joined[PROFILE].mean(), joined[PROFILE].std()
 heat = (profiles[PROFILE] - overall_mean) / overall_sd
 
@@ -274,8 +248,7 @@ plt.close(fig)
 profiles.to_csv(RESULTS / "cluster_profiles.csv")
 
 # %% 1.10 what they buy, where, how they pay
-# crossed against the variables deliberately kept OUT of the PCA, so a
-# difference found here is a real finding and not something we built in
+# compare on variables that were kept out of the PCA.
 orders = pd.read_csv(FINAL / "orders.csv",
                      usecols=["customer_unique_id", "product_category_name",
                               "customer_state", "payment_type"])
@@ -300,14 +273,12 @@ print("\nshare of each segment in Sao Paulo:")
 sp = crosstab[(crosstab.variable == "customer_state") & (crosstab.level == "SP")]
 print(sp[["cluster", "pct_of_cluster"]].round(2).to_string(index=False))
 
-# conclusion: the badly served segment is the least paulista of the four,
-# 20.94% against 57.03% for cluster 1. Because the state never entered the PCA,
-# that link is a real finding and not something built in.
+# conclusion: the late segment has the fewest SP customers, 20.94% vs 57.03%
+# for cluster 1.
 
 crosstab.to_csv(RESULTS / "cluster_crosstab.csv", index=False)
 
 # %% 1.11 save
-# the label joins the scores, so the front end gets it without a new file
 scores["cluster"] = labels
 scores.to_csv(PROCESSED / "customers_pca.csv", index=False, float_format="%.4f")
 
@@ -326,9 +297,7 @@ print(summary)
 
 
 # %% 2.1 distance from each customer to its own centroid
-# L14 lists outlier detection as an application of clustering. A customer close
-# to its centroid is a good example of its type; one far from it does not fit
-# any of the four types the data has
+# customers far from their centroid don't fit any segment well.
 distance = np.linalg.norm(Y - km.cluster_centers_[labels], axis=1)
 print(pd.Series(distance).describe().round(2).to_string())
 
@@ -341,25 +310,19 @@ print("\ndistance to the centroid, by cluster:")
 print(by_cluster.round(2))
 
 # %% 2.2 the threshold and who falls outside
-# one global cut at the 99th percentile, so the flag means the same thing in
-# every cluster rather than being relative to how loose that cluster happens to be
+# one cutoff for everyone: the 99th percentile.
 THRESHOLD = np.percentile(distance, 99)
 is_outlier = distance > THRESHOLD
 print("\nthreshold = %.2f  ->  %d customers (%.2f%%)"
       % (THRESHOLD, is_outlier.sum(), is_outlier.mean() * 100))
 
-# conclusion: 921 customers, 1.00%, sit past the threshold. They concentrate
-# in the two extreme segments, 3.05% of cluster 0 and 2.96% of cluster 3, while
-# clusters 1 and 2 are clean at 0.04% and 0.09%.
+# conclusion: 921 customers (1.00%) are outliers, mostly in clusters 0 and 3.
 print("\nwhere they sit:")
 print(pd.Series(labels[is_outlier]).value_counts().sort_index()
       .rename("outliers").to_frame()
       .assign(pct_of_cluster=lambda d: d.outliers / np.bincount(labels) * 100)
       .round(2))
 
-# one panel per cluster on a shared axis, so the four are directly comparable.
-# the counts are on a log scale: the tail is the whole point and on a linear
-# scale it disappears under the peak
 fig, axes = plt.subplots(2, 2, figsize=(12, 7), sharex=True, sharey=True)
 bins = np.linspace(0, distance.max(), 70)
 
@@ -382,7 +345,6 @@ for c, ax in enumerate(axes.flat):
 
 axes[0, 0].set_yscale("log")
 
-# the legend goes at figure level: inside a panel it collided with the stats
 handles = [plt.Line2D([], [], color=INK, linewidth=1.4, linestyle="--"),
            plt.Line2D([], [], color=INK, linewidth=1, alpha=0.4)]
 fig.legend(handles,
@@ -396,7 +358,7 @@ fig.savefig(FIGURES / "centroid_distance.png", dpi=150, bbox_inches="tight")
 plt.close(fig)
 
 # %% 2.3 what those customers look like
-# compared against the overall average, in the original units
+# compare the outliers with everyone else.
 flagged = joined.assign(distance=distance, is_outlier=is_outlier)
 comparison = pd.DataFrame({
     "outliers": flagged[is_outlier][PROFILE].mean(),
@@ -410,10 +372,8 @@ print("\nthe five furthest from their own centroid:")
 print(flagged.nlargest(5, "distance")[
     ["cluster", "distance"] + PROFILE[:6]].round(2).to_string(index=False))
 
-# conclusion: the flagged customers spend 5.23 times more, buy products 5.04
-# times heavier and wait 3.76 times longer. The telling number is the delay:
-# +15.86 days against -11.43 for everyone else, a change of sign. The five
-# furthest waited between 188 and 209 days.
+# conclusion: outliers spend 5.23 times more and wait 3.76 times longer.
+# their delay is +15.86 days vs -11.43 for everyone else.
 
 anomalies = flagged[["customer_unique_id", "cluster", "PC1", "PC2",
                      "distance", "is_outlier"]]
@@ -430,5 +390,4 @@ anomalies.to_csv(TABLES / "anomalies.csv", index=False, float_format="%.4f")
 comparison.rename_axis("variable").reset_index().to_csv(
     TABLES / "outlier_profile.csv", index=False, float_format="%.4f")
 
-# the cluster label rides along with the scores, so there is no extra file
 scores.to_csv(TABLES / "pca_scores.csv", index=False, float_format="%.4f")

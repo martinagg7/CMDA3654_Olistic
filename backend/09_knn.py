@@ -1,12 +1,11 @@
 """
-09 - Classification: KNN, and how it compares with the LDA.
+09 - KNN, compared with the LDA.
 
-What this notebook does:
-  1. Rebuilds the same variables, split and scaling used for the LDA.
-  2. Sweeps k from 1 to 30 and reads the accuracy and the error rate.
-  3. Compares the majority vote with the vote weighted by 1 / d.
-  4. Evaluates the chosen model the same way the LDA was evaluated.
-  5. Puts the two models side by side and says why one wins.
+  1. reuse the LDA setup
+  2. try k from 1 to 30
+  3. compare plain and distance-weighted votes
+  4. evaluate the chosen model
+  5. compare KNN with LDA
 
 Input:   data/final/orders.csv
 Tables:  backend/results/09_knn/ and data/final/tables/
@@ -43,13 +42,11 @@ FIGURES.mkdir(parents=True, exist_ok=True)
 RANDOM_STATE = 42
 TEST_SIZE = 0.25
 N_CATEGORIES = 10
-K_RANGE = range(1, 31)      # L13 sweeps k from 1 to 30 in its two figures
-SEARCH_SAMPLE = 20000       # kNN is lazy: every prediction scans the training set
+K_RANGE = range(1, 31)      # k from 1 to 30
+SEARCH_SAMPLE = 20000
 
 # %% 1.1 the same setup as the LDA
-# same variables, same split, same scaling, so the two models are comparable.
-# L13 names scaling as one of the three choices that drive kNN, and the one
-# students most often forget
+# same variables, split and scaling as the LDA
 df = pd.read_csv(FINAL / "orders.csv")
 orders = df.groupby("order_id").first()
 orders = orders.assign(
@@ -81,19 +78,15 @@ prep = ColumnTransformer([
 base_rate = max(y_test.mean(), 1 - y_test.mean())
 print("train: %6d   test: %6d   base rate: %.4f" % (len(y_train), len(y_test), base_rate))
 
-# conclusion: 81,468 orders to train on and 27,157 to test, the same split the
-# LDA used. The base rate to beat is 54.15%.
+# conclusion: 81,468 train, 27,157 test. base rate to beat is 54.15%.
 
 # %% 2.1 finding the best k
-# L13: small k overfits the noise, large k pulls in points from other classes.
-# the sweep is run on a sample of the training half because kNN does all of its
-# work at prediction time and 30 fits over 81,468 rows would take too long
+# search k on a training sample to save time
 rng = np.random.default_rng(RANDOM_STATE)
 idx = rng.choice(len(X_train), SEARCH_SAMPLE, replace=False)
 X_search, y_search = X_train.iloc[idx], y_train.iloc[idx]
 
-# the accuracy is cross-validated on the training sample, never measured on
-# the test half: choosing k by test accuracy would spend the test set
+# use cross-validation, not the test half, to pick k
 rows = []
 for k in K_RANGE:
     model = Pipeline([("prep", prep),
@@ -129,13 +122,10 @@ plt.close(fig)
 
 search.to_csv(RESULTS / "knn_k_search.csv", index=False)
 
-# conclusion: accuracy climbs steeply up to k = 7 and then flattens out. That
-# is the shape L13 describes: too small and the classifier chases noise, too
-# large and it pulls in points from other classes.
+# conclusion: accuracy rises up to k = 7, then levels off.
 
-# %% 2.2 majority vote against the vote weighted by 1 / d
-# L13 spends three slides on the inverse-weights technique: instead of one vote
-# per neighbour, each neighbour votes 1 / d, so closer ones count for more
+# %% 2.2 plain vote vs distance-weighted vote
+# closer neighbours count more in the weighted vote
 votes = []
 for weights in ["uniform", "distance"]:
     model = Pipeline([("prep", prep),
@@ -149,9 +139,7 @@ print(votes.round(4).to_string(index=False))
 best_weights = votes.loc[votes.accuracy.idxmax(), "weights"]
 print("keeping weights =", best_weights)
 
-# conclusion: weighting each neighbour by 1 / d beats the plain majority vote.
-# L13 explains why with its worked example: two close neighbours can outvote
-# three distant ones, which a plain count cannot express.
+# conclusion: the distance-weighted vote beats the plain vote.
 
 # %% 2.3 the chosen model, fitted on the whole training half
 knn = Pipeline([("prep", prep),
@@ -166,10 +154,8 @@ print("accuracy on the test half : %.4f" % accuracy)
 print("base rate (majority class): %.4f" % base_rate)
 print("lift                      : %+.4f" % (accuracy - base_rate))
 
-# conclusion: the model fitted on the full training half does better than the
-# cross-validated figure from the sweep, because kNN has nothing to learn and
-# everything to remember: four times the training rows means four times the
-# neighbours to choose from.
+# conclusion: the full training half beats the search score (more neighbours
+# to choose from).
 
 # %% 3.2 confusion matrix
 cm = confusion_matrix(y_test, pred)
@@ -177,9 +163,8 @@ confusion = pd.DataFrame(cm, index=["real low", "real high"],
                          columns=["pred low", "pred high"])
 print(confusion)
 
-# conclusion: KNN catches 80.39% of the expensive orders against 70.50% for
-# the LDA, so 1,078 more high-value orders are recovered. That was the LDA's
-# weakest point.
+# conclusion: KNN catches 80.39% of high-value orders vs 70.50% for LDA
+# (1,078 more).
 
 report = pd.DataFrame(classification_report(
     y_test, pred, target_names=["low value", "high value"],
@@ -210,9 +195,7 @@ fpr, tpr, _ = roc_curve(y_test, score)
 auc = roc_auc_score(y_test, score)
 print("AUC = %.4f" % auc)
 
-# conclusion: the predicted probability is the share of the k neighbours that
-# are high value, weighted by 1 / d, which is what makes a ROC curve possible
-# for a classifier that has no coefficients.
+# conclusion: the share of high-value neighbours works as the ROC score.
 
 # %% 3.4 cross-validation
 scores = cross_val_score(
@@ -241,13 +224,8 @@ models = pd.concat([lda_models[~lda_models.model.str.startswith("KNN")],
 }])], ignore_index=True)
 print(models[["model", "accuracy", "auc", "recall_high", "cv_mean"]].round(4).to_string(index=False))
 
-# conclusion: KNN wins on every measure, and the reason is in its assumptions.
-# LDA draws one straight line, and L10 states what it needs for that line to be
-# the right one: classes that are Gaussian with the same covariance. These
-# variables have skews between 3.6 and 9.2, so the real boundary is not a line.
-# KNN assumes nothing about the shape and, as L13 puts it, "can produce
-# arbitrarily shaped decision boundaries". The price is at prediction time:
-# every new order is compared against the whole training set.
+# conclusion: KNN wins on every measure. the data is skewed, so a straight
+# LDA line fits worse than KNN's flexible boundary.
 
 lda_roc = pd.read_csv(TABLES / "roc.csv")
 lda_roc = lda_roc[lda_roc.model == "LDA"]
@@ -276,7 +254,6 @@ report.to_csv(RESULTS / "classification_report_knn.csv")
 models.to_csv(RESULTS / "model_comparison.csv", index=False)
 
 # %% tables for the dashboard
-# the three model tables are long with a model column, so KNN appends to them
 models.to_csv(TABLES / "models.csv", index=False, float_format="%.4f")
 search.to_csv(TABLES / "knn_k_search.csv", index=False, float_format="%.4f")
 

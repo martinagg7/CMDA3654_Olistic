@@ -1,16 +1,9 @@
 """
 02 - Exploratory data analysis.
 
-What this notebook does:
-  1. Describes the three categorical variables and their commonest levels.
-  2. Describes the nine numeric ones: statistics, skew, ranges and outliers.
-  3. Measures how the variables relate: covariance and correlation.
-
-The decisions taken here feed the feature engineering in 03.
-
-Input:   data/processed/orders_clean.csv
-Tables:  backend/results/02_eda/ and data/final/tables/
-Figures: backend/figures/02_eda/
+  1. Describe the categorical variables.
+  2. Describe the numeric ones: stats, skew, ranges, outliers.
+  3. Covariance and correlation.
 """
 
 # %% setup
@@ -50,10 +43,9 @@ overview = pd.DataFrame({
 })
 print(overview)
 
-# conclusion: one level dominates two of the three. SP alone is 42% of orders
-# and credit_card 76% of payments, both worth reporting as sampling bias.
+# conclusion: SP is 42% of orders and credit_card 76% of payments.
 
-# %% 1.2 distinct values of the low-cardinality ones
+# %% 1.2 distinct values of the ones with few levels
 print(df.payment_type.value_counts())
 print()
 print(df.customer_state.value_counts())
@@ -81,7 +73,6 @@ for ax, col, color in zip(axes.flat, categorical_cols, PALETTE):
     ax.set_xlabel("Rows")
     ax.set_ylabel("")
     ax.grid(axis="y", visible=False)
-    # headroom so the percentage labels do not run off the axis
     ax.set_xlim(0, counts.max() * 1.22)
     for y, v in enumerate(counts.values):
         ax.text(v, y, f" {v / len(df) * 100:.2f}%", va="center", fontsize=8)
@@ -94,7 +85,7 @@ plt.close(fig)
 overview.to_csv(RESULTS / "categorical_overview.csv")
 
 # %% 2.1 numeric variables only
-# order_item_id is an integer but it counts lines, it is not a measurement
+# order_item_id only counts lines, so it is left out
 numeric_cols = ["price", "freight_value", "payment_value", "payment_installments",
                 "product_weight_g", "product_length_cm", "product_height_cm",
                 "product_width_cm", "product_description_lenght"]
@@ -103,18 +94,17 @@ num = df[numeric_cols]
 print(num.shape)
 
 # %% 2.2 descriptive statistics and skewness
-# skew gives the shape, range gives the scale
+# skew shows the shape, range shows the scale
 stats = num.describe().T
 stats["skew"] = num.skew()
 stats["range"] = stats["max"] - stats["min"]
 print(stats[["mean", "50%", "std", "min", "max", "range", "skew"]])
 
-# conclusion: payment_value, price and freight_value are heavily skewed and
-# their mean sits well above their median, so a log transform will be needed
-# before the PCA. The product dimensions are mild enough to leave alone.
+# conclusion: payment_value, price and freight_value are very skewed and
+# need a log transform before the PCA.
 
 # %% 2.3 logical ranges
-# what is impossible for each variable, which is not the same as what is extreme
+# count impossible values for each variable
 ranges = pd.DataFrame([
     ("price", "> 0", int((num.price <= 0).sum())),
     ("freight_value", ">= 0, free shipping is valid", int((num.freight_value < 0).sum())),
@@ -144,7 +134,6 @@ fig.savefig(FIGURES / "numeric_histograms.png", dpi=150, bbox_inches="tight")
 plt.close(fig)
 
 # %% 2.5 boxplots
-# one panel each, the scales are too far apart to share an axis
 fig, axes = plt.subplots(3, 3, figsize=(15, 11))
 
 for ax, col in zip(axes.flat, numeric_cols):
@@ -165,8 +154,7 @@ fig.savefig(FIGURES / "numeric_boxplots.png", dpi=150, bbox_inches="tight")
 plt.close(fig)
 
 # %% 2.6 outliers by the IQR rule
-# counting the dots past the whiskers. these are extreme but possible values,
-# so none of them is deleted here
+# count outliers, but keep them (extreme but possible)
 q1, q3 = num.quantile(0.25), num.quantile(0.75)
 iqr = q3 - q1
 low, high = q1 - 1.5 * iqr, q3 + 1.5 * iqr
@@ -183,15 +171,13 @@ print(outliers.sort_values("pct", ascending=False))
 
 
 # %% 2.7 scales
-# PCA maximises variance, so a variable in grams would take over the components
+# compare the spread of each variable
 scales = pd.DataFrame({"std": num.std(), "range": num.max() - num.min()})
 scales["std_vs_smallest"] = (scales["std"] / scales["std"].min()).round(1)
 print(scales.sort_values("std", ascending=False))
 print("\nlargest std / smallest std:", round(num.std().max() / num.std().min(), 1))
 
-# conclusion: the spread of product_weight_g is thousands of times that of
-# payment_installments, so every variable has to be standardised before the
-# PCA, not only centred.
+# conclusion: the scales differ by thousands, so we standardise before the PCA.
 
 # %% 2.8 covariance matrix
 
@@ -199,7 +185,7 @@ cov = num.cov()
 print(cov)
 
 # %% 2.9 correlation matrix
-# the same thing scaled, so every cell now sits between -1 and 1
+# covariance scaled between -1 and 1
 corr = num.corr()
 print(corr)
 
@@ -208,9 +194,8 @@ pairs = corr.unstack().sort_values(ascending=False)
 pairs = pairs[pairs < 1].drop_duplicates()
 print(pairs.head(8))
 
-# conclusion: two groups stand out. price with payment_value at 0.76, which is
-# the order total being made of the prices of its own lines, and weight with
-# the three dimensions between 0.46 and 0.61.
+# conclusion: price and payment_value correlate at 0.76, and weight and
+# dimensions at 0.46 to 0.61.
 fig, ax = plt.subplots(figsize=(10, 8.5))
 
 im = ax.imshow(corr, cmap="RdBu_r", vmin=-1, vmax=1)
@@ -264,8 +249,7 @@ fig.tight_layout()
 fig.savefig(FIGURES / "correlated_pairs_scatter.png", dpi=150, bbox_inches="tight")
 plt.close(fig)
 
-# conclusion: price and payment_value fall on a straight line, so predicting
-# the order total from the price of its own products would be circular.
+# conclusion: price and payment_value fall on a straight line.
 
 # %% 2.12 save
 stats.to_csv(RESULTS / "numeric_stats.csv")
@@ -274,14 +258,12 @@ cov.to_csv(RESULTS / "covariance_matrix.csv")
 corr.to_csv(RESULTS / "correlation_matrix.csv")
 
 # %% tables for the dashboard
-# describe and the IQR bounds share an index, so they go out as one table
 numeric_summary = stats.join(outliers).rename_axis("variable").reset_index()
 numeric_summary = numeric_summary.rename(
     columns={"25%": "q1", "50%": "median", "75%": "q3", "pct": "pct_outliers"})
 numeric_summary.to_csv(TABLES / "numeric_summary.csv", index=False,
                        float_format="%.4f")
 
-# every level of every categorical, long, so one file covers the three
 levels = []
 for col in categorical_cols:
     block = df[col].value_counts().rename("n").rename_axis("level").reset_index()
@@ -293,7 +275,6 @@ for col in categorical_cols:
 pd.concat(levels, ignore_index=True).to_csv(
     TABLES / "categorical_levels.csv", index=False, float_format="%.4f")
 
-# correlation and covariance per pair, long
 similarity = (corr.stack().rename("pearson")
               .rename_axis(["var_a", "var_b"]).reset_index()
               .merge(cov.stack().rename("covariance")

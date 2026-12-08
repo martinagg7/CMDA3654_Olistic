@@ -1,11 +1,11 @@
-"""Palette and display settings shared by every notebook."""
+"""Colours and display settings that every notebook shares."""
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
-# checked for colour-blind separation on a light background
+# these colours were checked so colour-blind readers can tell them apart on a light background.
 PALETTE = ["#0E8F6F", "#B8562A", "#3B5FA8", "#B03A5B", "#A6902B", "#8A5BA8"]
 INK, GRID = "#171B18", "#DCE1DC"
 
